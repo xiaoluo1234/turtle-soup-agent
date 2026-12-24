@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -48,6 +50,7 @@ func model(c config.Config) (agent.Model, error) {
 }
 
 func Run(c config.Config) error {
+	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	switch c.Mode {
@@ -113,6 +116,7 @@ func Run(c config.Config) error {
 		log.Print("内存模式，退出后进度丢失")
 		repo = memory.New()
 	}
+	slog.Info("服务就绪", "mode", c.Mode, "storage", fmt.Sprintf("%T", repo), "lan", os.Getenv("SOUP_WEB_LISTEN") != "")
 	service := application.Service{Repo: repo, Puzzle: p, Judge: workflow}
 	queue := dispatcher.New(ctx, service.Handle)
 	if c.Mode == "demo" || c.Mode == "chat" {
@@ -126,6 +130,15 @@ func Run(c config.Config) error {
 	mux := http.NewServeMux()
 	mux.Handle("/message", bridge)
 	mux.Handle("/healthz", bridge)
+	mux.HandleFunc("GET /invite-info", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		var origin string
+		if ip := net.ParseIP(os.Getenv("SOUP_LAN_IP")); ip.IsPrivate() && ip.To4() != nil && os.Getenv("SOUP_WEB_LISTEN") != "" {
+			origin = "http://" + ip.String() + ":18766"
+		}
+		json.NewEncoder(w).Encode(map[string]string{"origin": origin})
+	})
 	mux.Handle("/", web)
 	srv := http.Server{Addr: addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
 	if c.Mode == "wechat" {

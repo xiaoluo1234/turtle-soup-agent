@@ -883,3 +883,24 @@ textarea {
     height: 0;
   }
 }
+
+.invite-qr {
+  display: block;
+  width: min(210px, 65%);
+  margin: 5px auto;
+  border: 1px solid #b6cec4;
+  border-radius: 12px;
+}
+.invite-url {
+  width: 100%;
+  margin-top: 12px;
+  font: 14px monospace;
+  padding: 10px;
+  background: #eff6eb;
+  border: 1px solid #b6cec4;
+  border-radius: 8px;
+}
+.entry.ai.failed p {
+  background: #ffead8;
+  color: #834020;
+}

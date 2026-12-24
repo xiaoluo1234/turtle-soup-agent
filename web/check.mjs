@@ -29,6 +29,29 @@ try {
   await a.fill("#name", "乌龙茶");
   await a.locator("button.primary").click();
   await a.waitForURL("**/room/*");
+  if (new URL(base).hostname === "127.0.0.1") {
+    const invite = a.getByRole("button", { name: "邀请好友" });
+    await invite.click();
+    const panel = a.getByRole("dialog");
+    await panel
+      .getByText(/当前仅本机可用|朋友连上同一/)
+      .first()
+      .waitFor();
+    await panel.getByLabel("关闭").click();
+    const origin = "http://192.168.1.15:18766";
+    await a.route("**/invite-info", (route) =>
+      route.fulfill({ json: { origin } }),
+    );
+    await invite.click();
+    await panel.getByAltText("房间邀请二维码").waitFor();
+    assert.equal(
+      await panel.getByLabel("房间邀请链接").inputValue(),
+      origin + new URL(a.url()).pathname,
+    );
+    await panel.getByLabel("关闭").click();
+    await a.unroute("**/invite-info");
+    console.log("PASS invitation dialog, simulated LAN link and QR");
+  }
   await b.goto(a.url());
   await b.fill("#name", "小绿");
   await b.locator("button.primary").click();
@@ -63,18 +86,18 @@ try {
     });
   }
   if (process.argv.includes("--live")) {
-    await send(a, "男子是故意杀人吗？");
-    await b.getByText("否。", { exact: true }).waitFor({ timeout: 52000 });
+    await send(a, "男子关掉的灯是路灯吗？");
+    await b.getByText("否。", { exact: true }).waitFor({ timeout: 82000 });
     await b.locator(".modes").getByText("还原").click();
     await pause(2100);
     await send(b, "男子关掉卧室灯，大家被吓死了。");
-    await a.getByText(/未通过/).waitFor({ timeout: 52000 });
+    await a.getByText(/未通过/).waitFor({ timeout: 82000 });
     await pause(2100);
     await send(
       b,
       "男子是灯塔看守人，关闭了给船只指引方向的灯塔导航灯，导致船只因失去指引而触礁沉没，造成多人死亡。",
     );
-    await a.getByText(/成功还原/).waitFor({ timeout: 52000 });
+    await a.getByText(/成功还原/).waitFor({ timeout: 82000 });
     await a.getByText("再来一局").click();
     await b.getByText("消失的合影").waitFor();
     console.log("PASS live answer, win and replay");

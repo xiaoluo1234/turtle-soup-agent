@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"strings"
 	"sync"
 	"time"
+	"turtle/internal/telemetry"
 	"unicode/utf8"
 
 	"turtle/internal/agent/intent"
+	"turtle/internal/domain/game"
 	"turtle/internal/domain/puzzle"
 	"turtle/internal/domain/room"
 )
@@ -60,6 +63,9 @@ func (h *Rooms) clean(now time.Time) {
 	defer h.mu.Unlock()
 	for code, t := range h.tables {
 		expired := t.Expire(now)
+		if len(expired) > 0 {
+			slog.Info("释放离线座位", "room", code, "count", len(expired), "remaining", len(t.clients)-len(expired))
+		}
 		for _, id := range expired {
 			delete(t.clients, id)
 		}
@@ -82,7 +88,11 @@ func (c *Client) send(data []byte) {
 		c.Out <- data
 	}
 }
-func (c *Client) fail(msg string) { b, _ := json.Marshal(map[string]string{"error": msg}); c.send(b) }
+func (c *Client) fail(msg string) {
+	slog.Warn("操作未接受", "room", c.table.Code, "player", c.id[:6], "reason", msg)
+	b, _ := json.Marshal(map[string]string{"error": msg})
+	c.send(b)
+}
 func (t *table) broadcast() {
 	b, _ := json.Marshal(struct {
 		State room.View `json:"state"`
@@ -145,6 +155,7 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 	}
 	h.tables[t.Code] = t
 	t.clients[c.id] = c
+	slog.Info("玩家进入", "room", t.Code, "player", c.id[:6], "action", cmd.Kind, "resume", cmd.Token != "", "seats", len(t.clients))
 	hello, _ := json.Marshal(map[string]string{"id": c.id, "token": c.token, "code": t.Code})
 	c.send(hello)
 	t.broadcast()
@@ -161,6 +172,7 @@ func (h *Rooms) Disconnect(c *Client, leave bool) {
 		close(c.Out)
 		c.active = false
 	}
+	slog.Info("玩家离开", "room", t.Code, "player", c.id[:6], "voluntary", leave)
 	if leave {
 		t.Leave(c.id)
 		delete(t.clients, c.id)
@@ -193,6 +205,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 	if cmd.Kind == "chat" {
 		if text != "" {
 			c.send([]byte(`{"accepted":true}`))
+			slog.Info("玩家讨论", "room", t.Code, "player", c.id[:6], "chars", utf8.RuneCountInString(text))
 			t.Add("chat", c.name, text)
 			t.broadcast()
 		}
@@ -249,12 +262,13 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 	svc := h.service
 	svc.Puzzle = t.puzzle
 	msg := Message{Group: t.Group, ID: rand.Text(), User: c.id, Text: text, Mentioned: true}
-	go h.evaluate(t, svc, msg, c.name)
+	ctx := telemetry.With(h.ctx, slog.With("room", t.Code, "round", t.Round, "player", c.id[:6], "action", cmd.Kind))
+	go h.evaluate(ctx, t, svc, msg, c.name)
 }
 
 // A single outstanding game action per room. Chat and other rooms stay responsive.
-func (h *Rooms) evaluate(t *table, svc Service, m Message, name string) {
-	ctx, cancel := context.WithTimeout(h.ctx, 45*time.Second)
+func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Message, name string) {
+	ctx, cancel := context.WithTimeout(parent, 75*time.Second)
 	defer cancel()
 	result := svc.Handle(ctx, m)
 	h.mu.Lock()
@@ -271,7 +285,16 @@ func (h *Rooms) evaluate(t *table, svc Service, m Message, name string) {
 			t.Title = ""
 			t.Surface = ""
 		}
-		t.Add("error", "主持人", "本次处理失败，没有扣除次数，请重试。")
+		msg := "判题失败，请重试"
+		switch {
+		case result.Stage == "save" || result.Stage == "load":
+			msg = "对局读写失败，请稍后重试"
+		case ctx.Err() != nil || errors.Is(result.Err, context.DeadlineExceeded):
+			msg = "AI 等待超时，本次未计数，请重试"
+		case errors.Is(result.Err, game.ErrInvalid):
+			msg = "AI 返回的判定格式有误，请重试"
+		}
+		t.Add("error", "主持人", msg+"。排查编号 "+result.RequestID)
 	} else {
 		t.Hints, t.Questions, t.Attempts = result.Hints, result.Questions, result.Attempts
 		if kind != "start" {

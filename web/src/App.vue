@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import QRCode from "qrcode";
+import { ref, computed, watch } from "vue";
 import {
   BookOpen,
   Users,
@@ -19,7 +20,35 @@ import { storeToRefs } from "pinia";
 const game = useGame();
 const { room: r } = storeToRefs(game);
 const modal = ref("");
-const link = computed(() => location.origin + "/room/" + game.code);
+const qr = ref("");
+const origin = ref("");
+const link = computed(() => origin.value + "/room/" + game.code);
+const checking = ref(false);
+watch(modal, async (value) => {
+  if (value !== "invite") return;
+  qr.value = "";
+  checking.value = true;
+  origin.value = "";
+  try {
+    if (local) {
+      const res = await fetch("/invite-info", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      });
+      if (res.ok) origin.value = (await res.json()).origin;
+    } else origin.value = location.origin;
+    if (origin.value)
+      qr.value = await QRCode.toDataURL(link.value, {
+        width: 240,
+        margin: 2,
+        color: { dark: "#183e3b", light: "#ffffff" },
+      });
+  } catch {
+    game.notify("请检查联机入口是否开启");
+  } finally {
+    checking.value = false;
+  }
+});
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 </script>
 
@@ -74,14 +103,39 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
         <button class="bigcode" @click="copy(game.code)">
           {{ game.code }} <Copy />
         </button>
-        <p v-if="local">
-          当前为本机地址。跨设备请启用局域网入口，在同一网络下分享局域网地址和房间号。
-        </p>
-        <p v-else>把链接发给同一网络的朋友，输入昵称就能加入。</p>
-        <button class="primary w-full" @click="copy(link)">
-          <Link2 />{{ local ? "复制本机链接" : "复制邀请链接" }}
-        </button></template
-      >
+        <p v-if="checking">正在检查联机地址…</p>
+        <template v-else-if="origin">
+          <img class="invite-qr" v-if="qr" :src="qr" alt="房间邀请二维码" />
+          <p>朋友连上同一 Wi-Fi，扫码或打开链接，输入昵称就能加入。</p>
+          <input
+            class="invite-url"
+            aria-label="房间邀请链接"
+            readonly
+            :value="link"
+            @click="($event.target as HTMLInputElement).select()"
+          />
+          <button class="primary w-full" @click="copy(link)">
+            <Link2 />复制邀请链接
+          </button>
+        </template>
+        <template v-else>
+          <h3>当前仅本机可用</h3>
+          <p>
+            ① 电脑和朋友连上同一可信 Wi-Fi。<br />②
+            在项目文件夹双击「开启联机.cmd」。<br />③
+            在自动打开的页面建房，再点「邀请好友」。
+          </p>
+          <p class="privacy">
+            切换模式会结束当前房间，请在开始游戏前开启联机。
+          </p>
+          <button
+            class="primary w-full"
+            @click="copy('node scripts/lan.mjs --open')"
+          >
+            复制联机命令
+          </button>
+        </template>
+      </template>
       <template v-if="modal === 'leave'"
         ><h2>退出房间？</h2>
         <p>退出后座位会释放。房主离开时，房主身份会自动转交给其他成员。</p>

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
+	"turtle/internal/telemetry"
 
 	"turtle/internal/agent"
 	"turtle/internal/domain/game"
@@ -32,7 +34,13 @@ func (m Client) Generate(ctx context.Context, request agent.Request) (json.RawMe
 		req.Header.Set("Authorization", "Bearer "+m.Key)
 	}
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	at := time.Now()
 	resp, e := client.Do(req)
+	status := 0
+	if resp != nil {
+		status = resp.StatusCode
+	}
+	telemetry.Stage(ctx, "模型 HTTP 请求", at, e, "status", status)
 	if e != nil {
 		return nil, errors.New("模型连接失败")
 	}

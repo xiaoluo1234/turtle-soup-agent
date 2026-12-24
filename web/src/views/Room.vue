@@ -29,6 +29,13 @@ const host = computed(() => r.value?.Host === id.value);
 const online = computed(() => r.value?.Players.filter((p) => p.Online).length);
 const playing = computed(() => r.value?.Phase === "playing");
 const busy = computed(() => !!r.value?.Busy);
+const waitingSince = ref(Date.now());
+watch(busy, () => {
+  waitingSince.value = Date.now();
+});
+const waited = computed(() =>
+  Math.max(0, Math.floor((clock.value - waitingSince.value) / 1000)),
+);
 const elapsed = computed(() => {
   const s = Math.max(
     0,
@@ -195,7 +202,10 @@ const time = (sec: number) =>
             v-for="(e, i) in r.Events"
             :key="r.Round + '-' + i"
             class="entry"
-            :class="{ ai: ['answer', 'error'].includes(e.Kind) }"
+            :class="{
+              failed: e.Kind === 'error',
+              ai: ['answer', 'error'].includes(e.Kind),
+            }"
           >
             <img
               v-if="['answer', 'error'].includes(e.Kind)"
@@ -214,7 +224,9 @@ const time = (sec: number) =>
               <p>{{ e.Kind === "hint" ? "请求了一条提示" : e.Text }}</p>
             </div>
           </div>
-          <div class="thinking" v-if="busy">阿龟正在思考…</div>
+          <div class="thinking" v-if="busy">
+            阿龟正在思考… {{ waited }} 秒 · 可继续讨论
+          </div>
         </div>
         <form class="composer" @submit.prevent="submit">
           <div v-if="playing" class="modes">

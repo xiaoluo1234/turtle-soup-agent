@@ -2,6 +2,8 @@ package application
 
 import (
 	"context"
+	"time"
+	"turtle/internal/telemetry"
 
 	"turtle/internal/agent/intent"
 	"turtle/internal/domain/game"
@@ -37,10 +39,14 @@ func (a Service) play(ctx context.Context, s *game.Session, m Message) (string, 
 		}
 	case intent.Ask:
 		if answer, ok := s.Previous(text); ok {
+			telemetry.Log(ctx).Info("复用已答问题")
 			return answer, nil
 		}
 	}
+	at := time.Now()
+	telemetry.Log(ctx).Info("开始判题", "solve", kind == intent.Solve, "history", len(s.History))
 	d, err := a.Judge.Evaluate(ctx, s.Puzzle, s.History, kind, text)
+	telemetry.Stage(ctx, "模型判定", at, err, "grades", len(d.Grades), "discoveries", len(d.Discover))
 	if err != nil {
 		return "", err
 	}

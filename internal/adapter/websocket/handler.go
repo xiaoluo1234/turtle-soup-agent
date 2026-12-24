@@ -1,6 +1,8 @@
 package websocket
 
 import (
+	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -37,6 +39,7 @@ func Handler(h *application.Rooms) http.Handler {
 		}
 		client, err := h.Connect(cmd)
 		if err != nil {
+			slog.Warn("加入房间失败", "cause", err.Error())
 			conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			conn.WriteJSON(map[string]string{"error": err.Error()})
 			return
@@ -49,7 +52,10 @@ func Handler(h *application.Rooms) http.Handler {
 		conn.SetPongHandler(extend)
 		for {
 			var action application.Command
-			if conn.ReadJSON(&action) != nil {
+			if err := conn.ReadJSON(&action); err != nil {
+				if !websocket.IsCloseError(err, 1000, 1001) {
+					slog.Warn("WebSocket 断开", "type", fmt.Sprintf("%T", err))
+				}
 				return
 			}
 			if action.Kind == "leave" {
