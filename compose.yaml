@@ -1,0 +1,54 @@
+name: turtle-soup
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: soup
+      POSTGRES_USER: soup
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "soup", "-d", "soup"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  game:
+    build: .
+    image: turtle-soup-game:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18765:18765"
+    secrets: [db_password, bridge_token]
+    environment:
+      SOUP_TOKEN_FILE: /run/secrets/bridge_token
+      SOUP_DB_PASSWORD_FILE: /run/secrets/db_password
+      HTTPS_PROXY: ${SOUP_DOCKER_PROXY:-}
+      SOUP_CODEX_MODEL: ${SOUP_CODEX_MODEL:-}
+    volumes:
+      - type: bind
+        source: ${SOUP_AUTH_PATH:?Run scripts/deploy.ps1 first}
+        target: /home/soup/.codex/auth.json
+        read_only: true
+        bind:
+          create_host_path: false
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:18765/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+secrets:
+  db_password:
+    file: ./data/db_password
+  bridge_token:
+    file: ./data/bridge_token
+volumes:
+  pgdata:

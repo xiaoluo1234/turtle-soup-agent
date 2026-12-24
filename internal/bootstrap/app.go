@@ -89,8 +89,12 @@ func Run(c config.Config) error {
 		return err
 	}
 	token := wechat.Token(c.Mode)
-	if c.Mode == "serve" && len(token) < 32 {
-		return errors.New("请设置至少32字符的 SOUP_TOKEN")
+	addr := "127.0.0.1:18765"
+	if c.Mode == "serve" {
+		addr, token, err = c.Serve()
+		if err != nil {
+			return err
+		}
 	}
 	var repo game.Repository
 	if c.DatabaseURL != "" && c.Mode != "demo" {
@@ -114,7 +118,7 @@ func Run(c config.Config) error {
 	if c.Mode == "demo" || c.Mode == "chat" {
 		return cli.Run(ctx, queue.Handle)
 	}
-	srv := http.Server{Addr: "127.0.0.1:18765", Handler: httpadapter.New(token, queue.Handle), ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
+	srv := http.Server{Addr: addr, Handler: httpadapter.New(token, queue.Handle), ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
 	if c.Mode == "wechat" {
 		return wechat.Run(&srv, token)
 	}

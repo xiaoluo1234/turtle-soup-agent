@@ -20,6 +20,10 @@ func New(token string, handle func(context.Context, application.Message) applica
 }
 
 func (a *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == "GET" && r.URL.Path == "/healthz" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
 	if r.Method != "POST" || r.URL.Path != "/message" {
 		http.NotFound(w, r)
 		return

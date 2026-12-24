@@ -4,6 +4,14 @@ Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，�
 
 [架构与消息流程](docs/architecture.md) · [开发与回归](docs/development.md) · [任务清单](TODO.md)
 
+## Docker 运行与微信接入
+
+Windows + Docker Desktop 环境请参考 [部署与微信扫码说明](docs/docker.md)。游戏和数据库在 Docker 运行，个人微信桥接在本机运行。部署完成后仅需启动桥接，无须再次运行本机 Go 服务。
+
+    ./scripts/deploy.ps1
+    ./scripts/wechat.ps1 -Check
+    ./scripts/wechat.ps1 -Direct -Room '海龟汤测试群'
+
 ## 1. 离线试玩
 
     go build -o soup.exe ./cmd/server
@@ -43,7 +51,7 @@ Windows 直接调用 PATH 下的 codex.exe，可能与 npm 的 codex.ps1 版本�
 
 本机兼容服务可用 http://127.0.0.1:端口/v1，除本机外仅接受 HTTPS。可省略本地服务不需要的 Key。远程 API 费用按供应商计费。
 
-## 3. 普通个人微信群
+## 3. 普通个人微信群（不使用 Docker 时）
 
 第三方网页版方案，受微信账号登录资格、平台规则和浏览器兼容性影响，可能无法登录、掉线或限制账号。依赖含旧版 Puppeteer，建议只在隔离环境使用测试号。不要分享二维码、会话文件或日志。腾讯 openclaw-weixin 2.4.10 的 channel 声明仅 direct，本项目未用它接群聊。
 
