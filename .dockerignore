@@ -2,3 +2,4 @@
 !data/build/soup
 !data/build/package/vendor/x86_64-unknown-linux-musl/bin/codex
 !puzzles/*.json
+!web/dist/**

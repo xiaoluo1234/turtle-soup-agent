@@ -1,8 +1,14 @@
 # 海龟汤主持人
 
-Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，一次加载一道题。以下命令在项目根目录的 PowerShell 7 运行。
+Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，支持 H5 房间和三道题轮换。以下命令在项目根目录的 PowerShell 7 运行。
 
 [架构与消息流程](docs/architecture.md) · [开发与回归](docs/development.md) · [任务清单](TODO.md)
+
+## H5 多人游戏
+
+部署后打开 http://127.0.0.1:18765/ 。选择昵称建房，或用房间号加入。无需微信扫码。在可信 Wi-Fi 下，先运行 node scripts/lan.mjs，再使用打印的地址建房并邀请朋友。关闭用 node scripts/lan.mjs --off 。切换前请先结束对局。
+
+[联机说明、隐私与测试](docs/web.md)
 
 ## Docker 运行与微信接入
 

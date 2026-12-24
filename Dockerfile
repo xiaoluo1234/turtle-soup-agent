@@ -7,3 +7,4 @@ COPY puzzles /app/puzzles
 ENV HOME=/home/soup CODEX_HOME=/home/soup/.codex SOUP_LISTEN=0.0.0.0:18765
 USER soup
 ENTRYPOINT ["/app/soup","-mode","serve","-backend","codex"]
+COPY web/dist /app/web/dist

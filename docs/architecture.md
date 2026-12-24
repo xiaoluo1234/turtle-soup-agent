@@ -43,6 +43,12 @@ flowchart LR
 
 ## 兼容性
 
-根目录 main.go 和 cmd/server/main.go 都调用 bootstrap.Run。题目默认使用 puzzles/lighthouse.json，若根目录已有 puzzle.json 则优先保留用户文件。指定 -puzzle 可切换到其他文件。一次只加载一道题，新题不会替换已开始的对局快照。
+根目录 main.go 和 cmd/server/main.go 都调用 bootstrap.Run。题目默认使用 puzzles/lighthouse.json，若根目录已有 puzzle.json 则优先保留用户文件。指定 -puzzle 可切换到其他文件。微信与 CLI 一次只加载一道题，新题不会替换已开始的对局快照。
 
 PostgreSQL 继续使用 soup_games 和 soup_messages。migrations/001_initial.sql 从原初始化逻辑提取，通过 go:embed 随程序编译。已有库启动无需手动改表。当前没有多实例并发写入保护。
+
+## H5 多人房间
+
+web/src/views 下的大厅和房间通过 Pinia 管理状态。浏览器同源连接 /ws，首帧创建或加入，身份令牌只发给本人。internal/adapter/websocket 管理读写、心跳与同源检查。internal/domain/room 定义公开快照、座位、房主和局次。internal/application/rooms.go 负责连接生命周期与广播。
+
+网页端每局使用随机 web: 分组键，复用 application.Service 的判题和持久化。每个房间只能有一个在途判题，网络与模型调用不持有房间锁，讨论可以并行。客户端只能收到公开 room.View 和自己的令牌，通关前不会下发汤底或评分事实。房间清理和短时恢复策略见 [联机说明](web.md)。

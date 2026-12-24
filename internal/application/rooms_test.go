@@ -1,0 +1,67 @@
+package application
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+	"turtle/internal/domain/puzzle"
+	"turtle/internal/domain/room"
+	"turtle/internal/infrastructure/persistence/memory"
+)
+
+func latest(t *testing.T, c *Client) room.View {
+	t.Helper()
+	timeout := time.After(2 * time.Second)
+	for {
+		select {
+		case raw := <-c.Out:
+			if strings.Contains(string(raw), "SECRET") {
+				t.Fatal("leak")
+			}
+			var v struct{ State room.View }
+			if json.Unmarshal(raw, &v) == nil && v.State.Code != "" && v.State.Busy == "" && v.State.Phase == "playing" {
+				return v.State
+			}
+		case <-timeout:
+			t.Fatal("no snapshot")
+		}
+	}
+}
+func TestWebRoom(t *testing.T) {
+	p := puzzle.Puzzle{Title: "标题", Surface: "谜面", Solution: "SECRET", Facts: []puzzle.Fact{{Text: "SECRET", Weight: 100, Hint: "提示"}}, HintLimit: 1, HintOrder: []int{1}, Pass: 80}
+	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: &countingJudge{}}, []puzzle.Puzzle{p})
+	a, err := h.Connect(Command{Kind: "create", Name: "甲"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := a.table.Code
+	b, err := h.Connect(Command{Kind: "join", Name: "乙", Code: code})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = h.Connect(Command{Kind: "join", Code: code, Token: a.id}); err == nil {
+		t.Fatal("id accepted as token")
+	}
+	h.Act(a, Command{Kind: "start"})
+	if latest(t, b).Surface != "谜面" {
+		t.Fatal("start")
+	}
+	h.Act(b, Command{Kind: "hint"})
+	if latest(t, a).Round != 1 {
+		t.Fatal("round")
+	}
+	h.Disconnect(b, false)
+	b2, err := h.Connect(Command{Kind: "join", Code: code, Token: b.token})
+	if err != nil || b2.id != b.id {
+		t.Fatal("resume")
+	}
+	v := latest(t, b2)
+	if len(v.Players) != 2 {
+		t.Fatal("ghost seat")
+	}
+	h.Disconnect(a, true)
+	if latest(t, b2).Host != b.id {
+		t.Fatal("transfer")
+	}
+}

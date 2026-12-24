@@ -2,6 +2,10 @@
 $ErrorActionPreference='Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
+ npm.cmd ci --prefix web --ignore-scripts --no-audit --no-fund
+ if($LASTEXITCODE){throw "安装前端依赖失败"}
+ npm.cmd run build --prefix web
+ if($LASTEXITCODE){throw "前端构建失败"}
  $authRoot=if($env:CODEX_HOME){$env:CODEX_HOME}else{Join-Path $HOME '.codex'}
  $auth=(Resolve-Path (Join-Path $authRoot 'auth.json')).Path.Replace('\','/')
  New-Item -ItemType Directory -Force data/build | Out-Null

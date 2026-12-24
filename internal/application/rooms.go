@@ -1,0 +1,287 @@
+package application
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/big"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"turtle/internal/agent/intent"
+	"turtle/internal/domain/puzzle"
+	"turtle/internal/domain/room"
+)
+
+type Command struct{ Kind, Name, Code, Token, Text string }
+type Client struct {
+	Out             chan []byte
+	active          bool
+	id, token, name string
+	last            time.Time
+	table           *table
+}
+type table struct {
+	*room.Room
+	clients map[string]*Client
+	puzzle  puzzle.Puzzle
+	lastAI  time.Time
+}
+type Rooms struct {
+	mu      sync.Mutex
+	tables  map[string]*table
+	service Service
+	puzzles []puzzle.Puzzle
+	ctx     context.Context
+}
+
+func NewRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle) *Rooms {
+	h := &Rooms{tables: map[string]*table{}, service: svc, puzzles: bank, ctx: ctx}
+	go func() {
+		ticker := time.NewTicker(15 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				h.clean(now)
+			}
+		}
+	}()
+	return h
+}
+func (h *Rooms) clean(now time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for code, t := range h.tables {
+		expired := t.Expire(now)
+		for _, id := range expired {
+			delete(t.clients, id)
+		}
+		if len(t.clients) == 0 {
+			delete(h.tables, code)
+		} else if len(expired) > 0 {
+			t.broadcast()
+		}
+	}
+}
+func (c *Client) send(data []byte) {
+	// Keep the latest full snapshot when a browser falls behind.
+	select {
+	case c.Out <- data:
+	default:
+		select {
+		case <-c.Out:
+		default:
+		}
+		c.Out <- data
+	}
+}
+func (c *Client) fail(msg string) { b, _ := json.Marshal(map[string]string{"error": msg}); c.send(b) }
+func (t *table) broadcast() {
+	b, _ := json.Marshal(struct {
+		State room.View `json:"state"`
+	}{t.View})
+	for _, c := range t.clients {
+		if c.active {
+			c.send(b)
+		}
+	}
+}
+func (h *Rooms) Connect(cmd Command) (*Client, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var t *table
+	if cmd.Kind == "create" {
+		if len(h.tables) >= 64 {
+			return nil, errors.New("房间已满，稍后再试")
+		}
+		for {
+			n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+			if err != nil {
+				return nil, err
+			}
+			code := fmt.Sprintf("%06d", n)
+			if h.tables[code] == nil {
+				t = &table{Room: room.New(code), clients: map[string]*Client{}}
+				break
+			}
+		}
+	} else if cmd.Kind == "join" {
+		t = h.tables[cmd.Code]
+	}
+	if t == nil {
+		return nil, errors.New("房间不存在或已关闭")
+	}
+	c := &Client{active: true, table: t, Out: make(chan []byte, 8), name: strings.TrimSpace(cmd.Name)}
+	if cmd.Token != "" {
+		for _, old := range t.clients {
+			if old.token == cmd.Token {
+				if old.active {
+					old.send([]byte(`{"replaced":true}`))
+					close(old.Out)
+					old.active = false
+				}
+				c.id, c.token, c.name, c.last = old.id, old.token, old.name, old.last
+				t.SetOnline(c.id, true)
+				break
+			}
+		}
+		if c.id == "" {
+			return nil, errors.New("座位已过期，请重新加入")
+		}
+	} else {
+		id, err := t.Join(c.name)
+		if err != nil {
+			return nil, err
+		}
+		c.id = id
+		c.token = rand.Text()
+	}
+	h.tables[t.Code] = t
+	t.clients[c.id] = c
+	hello, _ := json.Marshal(map[string]string{"id": c.id, "token": c.token, "code": t.Code})
+	c.send(hello)
+	t.broadcast()
+	return c, nil
+}
+func (h *Rooms) Disconnect(c *Client, leave bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := c.table
+	if t.clients[c.id] != c {
+		return
+	}
+	if c.active {
+		close(c.Out)
+		c.active = false
+	}
+	if leave {
+		t.Leave(c.id)
+		delete(t.clients, c.id)
+		if len(t.clients) == 0 {
+			delete(h.tables, t.Code)
+		}
+	} else {
+		t.SetOnline(c.id, false)
+	}
+	t.broadcast()
+}
+
+func (h *Rooms) Act(c *Client, cmd Command) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	t := c.table
+	if t.clients[c.id] != c || !c.active {
+		return
+	}
+	if time.Since(c.last) < 250*time.Millisecond {
+		c.fail("操作太快，请稍等")
+		return
+	}
+	c.last = time.Now()
+	text := strings.TrimSpace(cmd.Text)
+	if utf8.RuneCountInString(text) > 500 {
+		c.fail("最多输入 500 字")
+		return
+	}
+	if cmd.Kind == "chat" {
+		if text != "" {
+			c.send([]byte(`{"accepted":true}`))
+			t.Add("chat", c.name, text)
+			t.broadcast()
+		}
+		return
+	}
+	if t.Busy != "" {
+		c.fail("主持人正在判题，可以先讨论")
+		return
+	}
+	if cmd.Kind == "start" {
+		p := h.puzzles[t.Round%len(h.puzzles)]
+		if err := t.Begin(c.id, p.Title, p.Surface, p.HintLimit); err != nil {
+			c.fail(err.Error())
+			return
+		}
+		t.puzzle = p
+		t.lastAI = time.Time{}
+		text = "开局"
+	} else {
+		if t.Phase != "playing" {
+			c.fail("请等待房主开局")
+			return
+		}
+		switch cmd.Kind {
+		case "ask":
+			if kind, _ := intent.Parse(text); kind != intent.Ask {
+				c.fail("请使用对应的操作按钮")
+				return
+			}
+		case "solve":
+			if text != "" {
+				text = "我来还原 " + text
+			}
+		case "hint":
+			text = "提示"
+		default:
+			return
+		}
+		if text == "" {
+			return
+		}
+		if cmd.Kind != "hint" {
+			if time.Since(t.lastAI) < 2*time.Second {
+				c.fail("请稍等两秒再提问")
+				return
+			}
+			t.lastAI = time.Now()
+		}
+		t.Add(cmd.Kind, c.name, strings.TrimSpace(cmd.Text))
+	}
+	c.send([]byte(`{"accepted":true}`))
+	t.Busy = cmd.Kind
+	t.broadcast()
+	svc := h.service
+	svc.Puzzle = t.puzzle
+	msg := Message{Group: t.Group, ID: rand.Text(), User: c.id, Text: text, Mentioned: true}
+	go h.evaluate(t, svc, msg, c.name)
+}
+
+// A single outstanding game action per room. Chat and other rooms stay responsive.
+func (h *Rooms) evaluate(t *table, svc Service, m Message, name string) {
+	ctx, cancel := context.WithTimeout(h.ctx, 45*time.Second)
+	defer cancel()
+	result := svc.Handle(ctx, m)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.tables[t.Code] != t {
+		return
+	}
+	kind := t.Busy
+	t.Busy = ""
+	if result.Err != nil {
+		if kind == "start" {
+			t.Phase = "waiting"
+			t.Round--
+			t.Title = ""
+			t.Surface = ""
+		}
+		t.Add("error", "主持人", "本次处理失败，没有扣除次数，请重试。")
+	} else {
+		t.Hints, t.Questions, t.Attempts = result.Hints, result.Questions, result.Attempts
+		if kind != "start" {
+			t.Add("answer", "主持人", result.Reply)
+		}
+		if result.Won {
+			t.Phase = "finished"
+			t.Winner = name
+			t.Ended = time.Now().Unix()
+		}
+	}
+	t.broadcast()
+}

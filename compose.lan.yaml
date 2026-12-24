@@ -1,0 +1,6 @@
+services:
+  game:
+    environment:
+      SOUP_WEB_LISTEN: "0.0.0.0:18766"
+    ports:
+      - "${SOUP_LAN_IP:?Choose your private LAN address}:18766:18766"

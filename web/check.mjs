@@ -1,0 +1,89 @@
+// Real model smoke test. Run with node web/check.mjs from the repository root.
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath:
+    process.env.SOUP_CHROME ||
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+});
+const base = process.env.SOUP_TEST_URL || "http://127.0.0.1:18765";
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const errors = [];
+try {
+  const a = await browser.newPage({ viewport: { width: 1366, height: 850 } });
+  const b = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  for (const page of [a, b]) {
+    page.on("pageerror", (err) => errors.push(err.message));
+    page.setDefaultTimeout(9000);
+    await page.goto(base);
+    await page.locator("#name").waitFor();
+    await page.screenshot({
+      path: page === a ? "data/home.png" : "data/mobile.png",
+      fullPage: true,
+    });
+  }
+  await a.fill("#name", "乌龙茶");
+  await a.locator("button.primary").click();
+  await a.waitForURL("**/room/*");
+  await b.goto(a.url());
+  await b.fill("#name", "小绿");
+  await b.locator("button.primary").click();
+  await a.getByText("2 / 8 在线").waitFor();
+  assert.equal(await b.getByText("开始游戏", { exact: true }).count(), 0);
+  await a.getByText("开始游戏", { exact: true }).click();
+  await b.getByText("消失的灯光").waitFor();
+  await b.reload();
+  await b.getByText("消失的灯光").waitFor();
+  await b.getByText("讨论", { exact: true }).click();
+  async function send(p, text) {
+    await pause(400);
+    await p.fill("textarea", text);
+    await p.getByRole("button", { name: "发送" }).click();
+  }
+  await send(b, "今晚一起推理吧");
+  await a.getByText("今晚一起推理吧").waitFor();
+  await a.getByText("获取提示").click();
+  await b.getByText(/提示 1：/).waitFor();
+  console.log(
+    "PASS create, join, host control, refresh, cross-device chat, hint",
+  );
+  for (const p of [a, b]) {
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await p.screenshot({
+      path: p === a ? "data/room.png" : "data/phone-room.png",
+      fullPage: true,
+    });
+  }
+  if (process.argv.includes("--live")) {
+    await send(a, "男子是故意杀人吗？");
+    await b.getByText("否。", { exact: true }).waitFor({ timeout: 52000 });
+    await b.locator(".modes").getByText("还原").click();
+    await pause(2100);
+    await send(b, "男子关掉卧室灯，大家被吓死了。");
+    await a.getByText(/未通过/).waitFor({ timeout: 52000 });
+    await pause(2100);
+    await send(
+      b,
+      "男子是灯塔看守人，关闭了给船只指引方向的灯塔导航灯，导致船只因失去指引而触礁沉没，造成多人死亡。",
+    );
+    await a.getByText(/成功还原/).waitFor({ timeout: 52000 });
+    await a.getByText("再来一局").click();
+    await b.getByText("消失的合影").waitFor();
+    console.log("PASS live answer, win and replay");
+  }
+  await a.getByRole("button", { name: "退出", exact: true }).click();
+  await a.getByText("确认退出").click();
+  await b.getByText("1 / 8 在线").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("PASS leave and layout");
+} finally {
+  await browser.close();
+}

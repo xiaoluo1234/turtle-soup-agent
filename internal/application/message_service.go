@@ -12,9 +12,11 @@ type Message struct {
 }
 
 type Result struct {
-	Reply     string
-	Duplicate bool
-	Err       error `json:"-"`
+	Hints, Questions, Attempts int  `json:"-"`
+	Won                        bool `json:"-"`
+	Reply                      string
+	Duplicate                  bool
+	Err                        error `json:"-"`
 }
 
 func (a Service) Handle(ctx context.Context, m Message) Result {
@@ -40,5 +42,5 @@ func (a Service) Handle(ctx context.Context, m Message) Result {
 	if err = a.Repo.Save(ctx, key, session, reply); err != nil {
 		return Result{Err: err}
 	}
-	return Result{Reply: reply}
+	return Result{Reply: reply, Hints: len(session.Used), Questions: len(session.History), Attempts: session.Attempts, Won: !session.Playing && session.Attempts > 0}
 }

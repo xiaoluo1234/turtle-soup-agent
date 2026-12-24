@@ -1,0 +1,46 @@
+package room
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSeatsAndRounds(t *testing.T) {
+	r := New("123456")
+	host, _ := r.Join("甲")
+	guest, _ := r.Join("乙")
+	if _, err := r.Join(" 乙 "); err == nil {
+		t.Fatal("duplicate")
+	}
+	if r.Begin(guest, "x", "y", 3) == nil {
+		t.Fatal("guest started")
+	}
+	if err := r.Begin(host, "x", "y", 3); err != nil {
+		t.Fatal(err)
+	}
+	if r.Begin(host, "x", "y", 3) == nil {
+		t.Fatal("started twice")
+	}
+	first := r.Group
+	r.Add("chat", "乙", "消息")
+	r.SetOnline(host, false)
+	now := time.Now()
+	r.Expire(now.Add(time.Minute))
+	if r.Host != host {
+		t.Fatal("seat released too early")
+	}
+	r.Expire(now.Add(2 * time.Minute))
+	if r.Host != guest {
+		t.Fatal("no host transfer")
+	}
+	r.Phase = "finished"
+	if r.Begin(guest, "next", "new", 3) != nil || r.Group == first || len(r.Events) != 0 || r.Round != 2 {
+		t.Fatal("replay")
+	}
+	b, _ := json.Marshal(r.View)
+	if strings.Contains(string(b), r.Group) {
+		t.Fatal("private key in snapshot")
+	}
+}

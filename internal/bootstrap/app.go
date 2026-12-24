@@ -118,7 +118,16 @@ func Run(c config.Config) error {
 	if c.Mode == "demo" || c.Mode == "chat" {
 		return cli.Run(ctx, queue.Handle)
 	}
-	srv := http.Server{Addr: addr, Handler: httpadapter.New(token, queue.Handle), ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
+	bridge := httpadapter.New(token, queue.Handle)
+	web, err := webHandler(ctx, service)
+	if err != nil {
+		return err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/message", bridge)
+	mux.Handle("/healthz", bridge)
+	mux.Handle("/", web)
+	srv := http.Server{Addr: addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
 	if c.Mode == "wechat" {
 		return wechat.Run(&srv, token)
 	}
