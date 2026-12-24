@@ -12,9 +12,9 @@ type Config struct {
 
 func Parse() Config {
 	var c Config
-	flag.StringVar(&c.Mode, "mode", "demo", "demo | chat | wechat | serve | analyze")
+	flag.StringVar(&c.Mode, "mode", "demo", "demo | chat | wechat | serve | analyze | check")
 	flag.StringVar(&c.File, "puzzle", "puzzle.json", "题目路径")
-	flag.StringVar(&c.Backend, "backend", "", "codex 或 api")
+	flag.StringVar(&c.Backend, "backend", "", "codex、deepseek 或 api")
 	flag.Parse()
 	if c.File == "puzzle.json" {
 		if _, err := os.Stat(c.File); os.IsNotExist(err) {

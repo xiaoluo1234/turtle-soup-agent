@@ -18,6 +18,14 @@ Windows + Docker Desktop 环境请参考 [部署与微信扫码说明](docs/dock
     ./scripts/wechat.ps1 -Check
     ./scripts/wechat.ps1 -Direct -Room '海龟汤测试群'
 
+## 切换到 DeepSeek
+
+在已更新镜像的 Windows 电脑上双击「配置DeepSeek.cmd」，在本机隐藏输入框粘贴 [DeepSeek API Key](https://platform.deepseek.com/api_keys)。先用独立容器发一条简短的计费请求，成功后自动重启游戏并保留当前局域网模式。旧房间会结束。模型为 deepseek-v4-flash，关闭深度思考。双击「切回Codex.cmd」可恢复 Codex。
+
+密钥以明文保存在本机 data/deepseek_key，容器只读挂载，Git 和镜像构建均排除该文件。请勿共享 data 目录。切回 Codex 后可手动删除此密钥文件。DeepSeek 会收到谜题、玩家提问和必要历史，API 按实际用量收费。只在可信网络联机。
+
+不使用 Docker 时，可设置 DEEPSEEK_API_KEY 环境变量并运行 .\soup.exe -mode chat -backend deepseek。
+
 ## 1. 离线试玩
 
     go build -o soup.exe ./cmd/server
@@ -42,7 +50,7 @@ Windows + Docker Desktop 环境请参考 [部署与微信扫码说明](docs/dock
 
 Windows 直接调用 PATH 下的 codex.exe，可能与 npm 的 codex.ps1 版本不同。可用 SOUP_CODEX_BIN 指定绝对路径，用 SOUP_CODEX_MODEL 选择模型。忽略个人 config.toml（包括自定义供应商），使用 CLI 内置 OpenAI 服务和已有登录。无需 API Key。题目、玩家文字及必要历史会交给 OpenAI 处理并使用账号额度。请提前告知玩家。
 
-每次请求在新临时目录运行 codex exec，使用 stdin、只读沙箱、临时会话和 JSON Schema，禁用 shell、应用、插件、记忆和联网搜索。最多同时运行两个进程。判题限时 45 秒，分析限时 60 秒。Windows 未设置 HTTPS_PROXY 或 HTTP_PROXY 时，仅复用已启用且为单个回环 IP 加端口的系统代理，可通过 SOUP_NO_SYSTEM_PROXY=1 关闭。连接超时时先核对代理和登录。
+每次请求在新临时目录运行 codex exec，使用 stdin、只读沙箱、临时会话和 JSON Schema，禁用 shell、应用、插件、记忆和联网搜索。最多同时运行两个进程。网页判题限时 75 秒，分析限时 60 秒。Windows 未设置 HTTPS_PROXY 或 HTTP_PROXY 时，仅复用已启用且为单个回环 IP 加端口的系统代理，可通过 SOUP_NO_SYSTEM_PROXY=1 关闭。连接超时时先核对代理和登录。
 
 ### 可选的兼容 API
 

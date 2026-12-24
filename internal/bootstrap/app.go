@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"turtle/internal/adapter/cli"
@@ -39,6 +40,20 @@ func model(c config.Config) (agent.Model, error) {
 	case "codex":
 		path, err := codex.Path()
 		return codex.Client{CLI: path, Name: c.CodexModel}, err
+	case "deepseek":
+		key := os.Getenv("DEEPSEEK_API_KEY")
+		if path := os.Getenv("DEEPSEEK_API_KEY_FILE"); path != "" {
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return nil, errors.New("读取 DeepSeek 密钥失败")
+			}
+			key = string(b)
+		}
+		key = strings.TrimSpace(key)
+		if key == "" {
+			return nil, errors.New("请配置 DEEPSEEK_API_KEY")
+		}
+		return openai.Client{Base: "https://api.deepseek.com", Name: "deepseek-v4-flash", Key: key, DisableThinking: true}, nil
 	case "api":
 		if c.Base == "" || c.Name == "" {
 			return nil, errors.New("请设置 LLM_BASE_URL 和 LLM_MODEL")
@@ -54,7 +69,7 @@ func Run(c config.Config) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	switch c.Mode {
-	case "demo", "chat", "wechat", "serve", "analyze":
+	case "check", "demo", "chat", "wechat", "serve", "analyze":
 	default:
 		return errors.New("未知模式")
 	}
@@ -72,6 +87,22 @@ func Run(c config.Config) error {
 	}
 	if c.Mode != "demo" {
 		log.Println("判题后端", c.Backend)
+	}
+	if c.Mode == "check" {
+		if c.Backend != "deepseek" {
+			return errors.New("check 仅用于 DeepSeek")
+		}
+		deadline, stop := context.WithTimeout(ctx, 20*time.Second)
+		defer stop()
+		raw, err := client.Generate(deadline, agent.Request{Prompt: `仅输出 JSON {"ok":true}`, Input: json.RawMessage(`{}`)})
+		if err != nil {
+			return err
+		}
+		var check struct{ OK bool }
+		if json.Unmarshal(raw, &check) != nil || !check.OK {
+			return game.ErrInvalid
+		}
+		return nil
 	}
 	if c.Mode == "analyze" {
 		deadline, stop := context.WithTimeout(ctx, time.Minute)

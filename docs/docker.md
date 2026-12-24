@@ -2,6 +2,10 @@
 
 在 Windows 的项目根目录打开 PowerShell 7.2 或更高版本。需要 Docker Desktop（Linux amd64 容器）、Go 1.25、Node.js 和 npm、Chrome、tar，及已登录的 Codex CLI。
 
+## 快速切换模型
+
+已部署的旧版本请先运行一次部署脚本更新镜像。双击根目录「配置DeepSeek.cmd」，按提示进行隐藏输入。看到 HTTP 200 且服务健康后再建房。配置保存在 data/compose.env，重新部署或开关局域网会沿用模型。DeepSeek 模式只挂载本机 data/deepseek_key 作为模型凭据，沿用原 Docker 代理配置访问官方接口。密钥无效时验证失败，保留正在运行的服务。可用「切回Codex.cmd」恢复已登录的 Codex。
+
 ## 服务管理
 
     ./scripts/deploy.ps1
@@ -10,7 +14,7 @@
 
 部署脚本在本机交叉编译 Go 程序，校验并解包固定版本的 Linux Codex CLI，使用 Compose 启动游戏和独立 PostgreSQL。重新部署时保留数据库卷、令牌和密码。数据库只在容器网络内可用，游戏只映射本机 127.0.0.1:18765。GET /healthz 只检查进程可达性。-Check 还会验证桥接令牌及依赖，不登录。
 
-首次运行会在忽略目录 data 下生成通信令牌和数据库密码。不要删除或共享这些文件。容器只读挂载当前用户 Codex 登录文件，使用内置 OpenAI 后端，不挂载完整配置目录。若登录过期，请在宿主机重新登录，再运行 docker compose --env-file data/compose.env up -d --force-recreate game。脚本支持通过 SOUP_DOCKER_PROXY 指定容器可用代理，默认尝试复用 Windows 的回环代理。请勿把代理凭据写入版本库。
+首次运行会在忽略目录 data 下生成通信令牌和数据库密码。不要删除或共享这些文件。默认 Codex 模式下，容器只读挂载当前用户 Codex 登录文件，使用内置 OpenAI 后端，不挂载完整配置目录。若登录过期，请在宿主机重新登录，再运行 docker compose --env-file data/compose.env up -d --force-recreate game。脚本支持通过 SOUP_DOCKER_PROXY 指定容器可用代理，默认尝试复用 Windows 的回环代理。请勿把代理凭据写入版本库。
 
     docker compose --env-file data/compose.env stop
     docker compose --env-file data/compose.env start

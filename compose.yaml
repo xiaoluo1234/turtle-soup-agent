@@ -18,6 +18,7 @@ services:
   game:
     build: .
     image: turtle-soup-game:local
+    entrypoint: ["/app/soup", "-mode", "serve", "-backend", "${SOUP_BACKEND:-codex}"]
     restart: unless-stopped
     depends_on:
       db:
@@ -26,6 +27,7 @@ services:
       - "127.0.0.1:18765:18765"
     secrets: [db_password, bridge_token]
     environment:
+      DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_key
       SOUP_TOKEN_FILE: /run/secrets/bridge_token
       SOUP_DB_PASSWORD_FILE: /run/secrets/db_password
       HTTPS_PROXY: ${SOUP_DOCKER_PROXY:-}
@@ -33,7 +35,7 @@ services:
     volumes:
       - type: bind
         source: ${SOUP_AUTH_PATH:?Run scripts/deploy.ps1 first}
-        target: /home/soup/.codex/auth.json
+        target: ${SOUP_AUTH_TARGET:-/home/soup/.codex/auth.json}
         read_only: true
         bind:
           create_host_path: false

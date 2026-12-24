@@ -6,14 +6,18 @@ try {
  if($LASTEXITCODE){throw "安装前端依赖失败"}
  npm.cmd run build --prefix web
  if($LASTEXITCODE){throw "前端构建失败"}
+ $deepseek=(Test-Path data/compose.env) -and (Select-String -Quiet -Path data/compose.env -Pattern '^SOUP_BACKEND=deepseek$')
+ if(!$deepseek){
  $authRoot=if($env:CODEX_HOME){$env:CODEX_HOME}else{Join-Path $HOME '.codex'}
  $auth=(Resolve-Path (Join-Path $authRoot 'auth.json')).Path.Replace('\','/')
+ }
  New-Item -ItemType Directory -Force data/build | Out-Null
  foreach($file in 'data/bridge_token','data/db_password'){
   if(!(Test-Path $file)){
    [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) | Set-Content $file -NoNewline -Encoding ascii
   }
  }
+ if(!$deepseek){
  $proxy=$env:SOUP_DOCKER_PROXY
  if(!$proxy -and $IsWindows -and $env:SOUP_NO_SYSTEM_PROXY -ne '1'){
   $p=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
@@ -22,6 +26,7 @@ try {
   }
  }
  @("SOUP_AUTH_PATH='$auth'","SOUP_DOCKER_PROXY='$proxy'") | Set-Content data/compose.env -Encoding utf8NoBOM
+ }
  $archive='data/build/openai-codex-0.153.4-linux-x64.tgz'
  if(!(Test-Path $archive)){
   npm pack '@openai/codex@0.153.4-linux-x64' --ignore-scripts --silent --pack-destination data/build
