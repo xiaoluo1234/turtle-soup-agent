@@ -1,0 +1,127 @@
+package bootstrap
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"time"
+
+	"turtle/internal/adapter/cli"
+	"turtle/internal/adapter/http"
+	"turtle/internal/adapter/wechat"
+	"turtle/internal/agent"
+	"turtle/internal/agent/analyzer"
+	"turtle/internal/agent/graph"
+	"turtle/internal/application"
+	"turtle/internal/config"
+	"turtle/internal/dispatcher"
+	"turtle/internal/domain/game"
+	"turtle/internal/domain/puzzle"
+	"turtle/internal/infrastructure/llm/codex"
+	"turtle/internal/infrastructure/llm/mock"
+	"turtle/internal/infrastructure/llm/openai"
+	"turtle/internal/infrastructure/persistence/memory"
+	"turtle/internal/infrastructure/persistence/postgres"
+)
+
+func model(c config.Config) (agent.Model, error) {
+	if c.Mode == "demo" {
+		return mock.Client{}, nil
+	}
+	switch c.Backend {
+	case "codex":
+		path, err := codex.Path()
+		return codex.Client{CLI: path, Name: c.CodexModel}, err
+	case "api":
+		if c.Base == "" || c.Name == "" {
+			return nil, errors.New("请设置 LLM_BASE_URL 和 LLM_MODEL")
+		}
+		return openai.Client{Base: c.Base, Name: c.Name, Key: c.Key}, nil
+	default:
+		return nil, errors.New("未知后端")
+	}
+}
+
+func Run(c config.Config) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	switch c.Mode {
+	case "demo", "chat", "wechat", "serve", "analyze":
+	default:
+		return errors.New("未知模式")
+	}
+	data, err := os.ReadFile(c.File)
+	if err != nil {
+		return err
+	}
+	var p puzzle.Puzzle
+	if json.Unmarshal(data, &p) != nil {
+		return puzzle.ErrInvalid
+	}
+	client, err := model(c)
+	if err != nil {
+		return err
+	}
+	if c.Mode != "demo" {
+		log.Println("判题后端", c.Backend)
+	}
+	if c.Mode == "analyze" {
+		deadline, stop := context.WithTimeout(ctx, time.Minute)
+		defer stop()
+		draft, err := analyzer.Analyze(deadline, client, p)
+		if err != nil {
+			return err
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		return enc.Encode(draft)
+	}
+	if err = p.Validate(); err != nil {
+		return err
+	}
+	workflow, err := graph.New(ctx, client)
+	if err != nil {
+		return err
+	}
+	token := wechat.Token(c.Mode)
+	if c.Mode == "serve" && len(token) < 32 {
+		return errors.New("请设置至少32字符的 SOUP_TOKEN")
+	}
+	var repo game.Repository
+	if c.DatabaseURL != "" && c.Mode != "demo" {
+		db, err := sql.Open("pgx", c.DatabaseURL)
+		if err != nil {
+			return errors.New("数据库配置错误")
+		}
+		defer db.Close()
+		initCtx, stop := context.WithTimeout(ctx, 10*time.Second)
+		repo, err = postgres.New(initCtx, db)
+		stop()
+		if err != nil {
+			return errors.New("数据库初始化失败，请核对独立游戏库")
+		}
+	} else {
+		log.Print("内存模式，退出后进度丢失")
+		repo = memory.New()
+	}
+	service := application.Service{Repo: repo, Puzzle: p, Judge: workflow}
+	queue := dispatcher.New(ctx, service.Handle)
+	if c.Mode == "demo" || c.Mode == "chat" {
+		return cli.Run(ctx, queue.Handle)
+	}
+	srv := http.Server{Addr: "127.0.0.1:18765", Handler: httpadapter.New(token, queue.Handle), ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
+	if c.Mode == "wechat" {
+		return wechat.Run(&srv, token)
+	}
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
+	}
+	log.Print("正在监听 ", srv.Addr)
+	return srv.Serve(listener)
+}

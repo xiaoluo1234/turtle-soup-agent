@@ -1,5 +1,5 @@
 //go:build !windows
 
-package main
+package codex
 
 func localProxy() string { return "" }

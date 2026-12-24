@@ -1,4 +1,4 @@
-package main
+package wechat
 
 import (
 	"crypto/rand"
@@ -11,7 +11,7 @@ import (
 )
 
 // Bind before starting the bridge so a port conflict cannot redirect group traffic.
-func wechat(srv *http.Server, token string) error {
+func Run(srv *http.Server, token string) error {
 	if strings.TrimSpace(os.Getenv("SOUP_ROOM")) == "" {
 		return errors.New("请设置 SOUP_ROOM 为唯一的测试群名")
 	}
@@ -32,7 +32,8 @@ func wechat(srv *http.Server, token string) error {
 	go srv.Serve(listener)
 	return cmd.Run()
 }
-func bridgeToken(mode string) string {
+
+func Token(mode string) string {
 	if mode == "wechat" {
 		return rand.Text() + rand.Text()
 	}

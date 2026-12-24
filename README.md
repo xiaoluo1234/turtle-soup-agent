@@ -2,9 +2,11 @@
 
 Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，一次加载一道题。以下命令在项目根目录的 PowerShell 7 运行。
 
+[架构与消息流程](docs/architecture.md) · [开发与回归](docs/development.md) · [任务清单](TODO.md)
+
 ## 1. 离线试玩
 
-    go build -o soup.exe .
+    go build -o soup.exe ./cmd/server
     .\soup.exe
 
 按行粘贴。Ctrl+C 退出。离线只识别这些样例和固定指令，其他问题会回答无法确定。换题请用 chat 模式。
@@ -58,7 +60,7 @@ Windows 直接调用 PATH 下的 codex.exe，可能与 npm 的 codex.ps1 版本�
 
 ## 4. 题库和存储
 
-复制 puzzle.json 修改。Title、Surface、Solution 分别是标题、汤面、汤底。也可以仅将这三个字段存入 data/raw.json，运行下列命令生成草稿，人工核实后启用。
+复制 puzzles/lighthouse.json 修改。Title、Surface、Solution 分别是标题、汤面、汤底。也可以仅将这三个字段存入 data/raw.json，运行下列命令生成草稿，人工核实后启用。
 
     .\soup.exe -mode analyze -puzzle data/raw.json > draft.json
     .\soup.exe -mode chat -puzzle draft.json

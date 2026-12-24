@@ -1,4 +1,4 @@
-package main
+package codex
 
 import (
 	"golang.org/x/sys/windows/registry"
