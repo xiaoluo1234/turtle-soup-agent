@@ -14,7 +14,7 @@ import (
 	"turtle/internal/domain/puzzle"
 )
 
-func webHandler(ctx context.Context, svc application.Service) (http.Handler, error) {
+func webHandler(ctx context.Context, svc application.Service, access application.Access) (http.Handler, error) {
 	bank := []puzzle.Puzzle{svc.Puzzle}
 	for _, file := range []string{"puzzles/portrait.json", "puzzles/bell.json"} {
 		data, err := os.ReadFile(file)
@@ -30,9 +30,9 @@ func webHandler(ctx context.Context, svc application.Service) (http.Handler, err
 		}
 		bank = append(bank, p)
 	}
-	handler := websocket.Handler(application.NewRooms(ctx, svc, bank))
+	handler := websocket.Handler(application.NewRestrictedRooms(ctx, svc, bank, access), access.Host)
 	// Optional listener shares rooms but never exposes /message or the bridge token.
-	if addr := os.Getenv("SOUP_WEB_LISTEN"); addr != "" {
+	if addr := os.Getenv("SOUP_WEB_LISTEN"); addr != "" && access.Host == "" {
 		srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
 		go func() {
 			if err := srv.ListenAndServe(); err != nil {

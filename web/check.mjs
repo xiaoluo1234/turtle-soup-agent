@@ -27,9 +27,30 @@ try {
     });
   }
   await a.fill("#name", "乌龙茶");
+  const cloud = await a.locator("#host-password").count();
+  if (cloud) {
+    await a.fill("#host-password", "wrong");
+    await a.locator("button.primary").click();
+    await a.getByText("房主口令不正确").waitFor();
+    await a.fill(
+      "#host-password",
+      process.env.SOUP_HOST_PASSWORD || "local-check-only",
+    );
+  }
   await a.locator("button.primary").click();
   await a.waitForURL("**/room/*");
-  if (new URL(base).hostname === "127.0.0.1") {
+  if (cloud) {
+    await a.getByRole("button", { name: "邀请好友" }).click();
+    const link = await a.getByLabel("房间邀请链接").inputValue();
+    assert.ok(link.includes("#invite=") && link === a.url());
+    await a.getByLabel("关闭", { exact: true }).click();
+    await b.goto(link.split("#")[0]);
+    await b.fill("#name", "无邀请");
+    await b.locator("button.primary").click();
+    await b.getByText("请使用房主分享的完整邀请链接").waitFor();
+    await b.goto(base);
+    console.log("PASS private host, invitation and missing-token rejection");
+  } else if (new URL(base).hostname === "127.0.0.1") {
     const invite = a.getByRole("button", { name: "邀请好友" });
     await invite.click();
     const panel = a.getByRole("dialog");

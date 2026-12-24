@@ -27,6 +27,11 @@ export type View = {
 };
 
 export const useGame = defineStore("game", () => {
+  const cloud = import.meta.env.VITE_PUBLIC_GAME === "true";
+  const password = ref("");
+  const invite = ref(
+    new URLSearchParams(location.hash.slice(1)).get("invite") || "",
+  );
   const draft = ref("");
   let sent = "";
   const room = ref<View>(),
@@ -71,6 +76,8 @@ export const useGame = defineStore("game", () => {
           name: name.value.trim(),
           code: code.value,
           token: token || "",
+          password: joining.value ? "" : password.value,
+          invite: joining.value ? invite.value : "",
         }),
       );
     socket.onmessage = (e) => {
@@ -101,12 +108,20 @@ export const useGame = defineStore("game", () => {
         return;
       }
       if (data.token) {
+        password.value = "";
+        invite.value = data.invite || "";
         code.value = data.code;
         id.value = data.id;
         joining.value = true;
         localStorage.setItem("soup-name", name.value.trim());
         sessionStorage.setItem("soup-" + code.value, data.token);
-        history.replaceState(null, "", "/room/" + code.value);
+        history.replaceState(
+          null,
+          "",
+          "/room/" +
+            code.value +
+            (invite.value ? "#invite=" + invite.value : ""),
+        );
         status.value = "online";
         retry = 0;
       }
@@ -149,12 +164,16 @@ export const useGame = defineStore("game", () => {
     room.value = undefined;
     id.value = "";
     code.value = "";
+    invite.value = "";
     joining.value = false;
     retry = 0;
     history.replaceState(null, "", "/");
   }
   if (code.value && sessionStorage.getItem("soup-" + code.value)) connect(true);
   return {
+    cloud,
+    password,
+    invite,
     draft,
     room,
     code,

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: turtle-soup-party
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.cloud
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SOUP_HOST_PASSWORD
+        sync: false

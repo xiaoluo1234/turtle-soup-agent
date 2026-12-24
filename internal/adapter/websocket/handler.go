@@ -13,15 +13,18 @@ import (
 	"turtle/internal/application"
 )
 
-func Handler(h *application.Rooms) http.Handler {
+func Handler(h *application.Rooms, publicHost string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
 		if err != nil {
 			host = r.Host
 		}
-		// Local and LAN deployments only. Gorilla additionally enforces same-origin.
-		if (!strings.EqualFold(host, "localhost") && net.ParseIP(host) == nil) || r.Header.Get("Origin") == "" {
+		allowed := strings.EqualFold(host, "localhost") || net.ParseIP(host) != nil
+		if publicHost != "" {
+			allowed = strings.EqualFold(r.Host, publicHost) && (strings.EqualFold(r.Header.Get("Origin"), "https://"+publicHost) || host == "127.0.0.1" && r.Header.Get("Origin") == "http://"+publicHost)
+		}
+		if !allowed || r.Header.Get("Origin") == "" {
 			http.Error(w, "origin required", 403)
 			return
 		}

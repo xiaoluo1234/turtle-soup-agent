@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,7 +21,7 @@ import (
 	"turtle/internal/domain/room"
 )
 
-type Command struct{ Kind, Name, Code, Token, Text string }
+type Command struct{ Kind, Name, Code, Token, Text, Password, Invite string }
 type Client struct {
 	Out             chan []byte
 	active          bool
@@ -33,8 +34,16 @@ type table struct {
 	clients map[string]*Client
 	puzzle  puzzle.Puzzle
 	lastAI  time.Time
+	invite  string
+}
+type Access struct {
+	Host, Password string
+	DailyLimit     int
 }
 type Rooms struct {
+	access  Access
+	day     string
+	used    int
 	mu      sync.Mutex
 	tables  map[string]*table
 	service Service
@@ -43,7 +52,10 @@ type Rooms struct {
 }
 
 func NewRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle) *Rooms {
-	h := &Rooms{tables: map[string]*table{}, service: svc, puzzles: bank, ctx: ctx}
+	return NewRestrictedRooms(ctx, svc, bank, Access{})
+}
+func NewRestrictedRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle, access Access) *Rooms {
+	h := &Rooms{access: access, tables: map[string]*table{}, service: svc, puzzles: bank, ctx: ctx}
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
@@ -108,6 +120,9 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 	defer h.mu.Unlock()
 	var t *table
 	if cmd.Kind == "create" {
+		if h.access.Password != "" && subtle.ConstantTimeCompare([]byte(cmd.Password), []byte(h.access.Password)) != 1 {
+			return nil, errors.New("房主口令不正确")
+		}
 		if len(h.tables) >= 64 {
 			return nil, errors.New("房间已满，稍后再试")
 		}
@@ -124,6 +139,9 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 		}
 	} else if cmd.Kind == "join" {
 		t = h.tables[cmd.Code]
+		if h.access.Password != "" && cmd.Token == "" && (t == nil || cmd.Invite == "" || cmd.Invite != t.invite) {
+			return nil, errors.New("请使用房主分享的完整邀请链接")
+		}
 	}
 	if t == nil {
 		return nil, errors.New("房间不存在或已关闭")
@@ -153,10 +171,13 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 		c.id = id
 		c.token = rand.Text()
 	}
+	if h.access.Password != "" && t.invite == "" {
+		t.invite = rand.Text()
+	}
 	h.tables[t.Code] = t
 	t.clients[c.id] = c
 	slog.Info("玩家进入", "room", t.Code, "player", c.id[:6], "action", cmd.Kind, "resume", cmd.Token != "", "seats", len(t.clients))
-	hello, _ := json.Marshal(map[string]string{"id": c.id, "token": c.token, "code": t.Code})
+	hello, _ := json.Marshal(map[string]string{"id": c.id, "token": c.token, "code": t.Code, "invite": t.invite})
 	c.send(hello)
 	t.broadcast()
 	return c, nil
@@ -251,6 +272,18 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 			if time.Since(t.lastAI) < 2*time.Second {
 				c.fail("请稍等两秒再提问")
 				return
+			}
+			if h.access.DailyLimit > 0 {
+				day := time.Now().UTC().Format(time.DateOnly)
+				if h.day != day {
+					h.day = day
+					h.used = 0
+				}
+				if h.used >= h.access.DailyLimit {
+					c.fail("今日判题次数已用完")
+					return
+				}
+				h.used++
 			}
 			t.lastAI = time.Now()
 		}

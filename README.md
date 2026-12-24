@@ -6,6 +6,8 @@ Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，�
 
 ## H5 多人游戏
 
+[公网联机与 Render 免费部署](docs/render.md) · [一键部署](https://render.com/deploy?repo=https://github.com/xiaoluo1234/turtle-soup-agent)
+
 部署后打开 http://127.0.0.1:18765/ 。选择昵称建房，或用房间号加入。无需微信扫码。在同一可信 Wi-Fi 下，先双击「开启联机.cmd」，在自动打开的网页建房，点「邀请好友」扫码或复制链接。玩完双击「关闭联机.cmd」。切换模式会结束旧房间。双击「查看日志.cmd」可按排查编号追踪判题。
 
 [联机说明、隐私与测试](docs/web.md)

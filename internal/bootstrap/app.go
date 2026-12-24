@@ -69,7 +69,7 @@ func Run(c config.Config) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	switch c.Mode {
-	case "check", "demo", "chat", "wechat", "serve", "analyze":
+	case "cloud", "check", "demo", "chat", "wechat", "serve", "analyze":
 	default:
 		return errors.New("未知模式")
 	}
@@ -154,9 +154,19 @@ func Run(c config.Config) error {
 		return cli.Run(ctx, queue.Handle)
 	}
 	bridge := httpadapter.New(token, queue.Handle)
-	web, err := webHandler(ctx, service)
+	var access application.Access
+	if c.Mode == "cloud" {
+		access, err = cloudAccess()
+		if err != nil {
+			return err
+		}
+	}
+	web, err := webHandler(ctx, service, access)
 	if err != nil {
 		return err
+	}
+	if c.Mode == "cloud" {
+		return cloudServer(web)
 	}
 	mux := http.NewServeMux()
 	mux.Handle("/message", bridge)

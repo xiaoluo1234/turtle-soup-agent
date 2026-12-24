@@ -1,0 +1,11 @@
+# 公网联机
+
+[用 Render 部署此仓库](https://render.com/deploy?repo=https://github.com/xiaoluo1234/turtle-soup-agent)
+
+1. 登录 Render，授权 GitHub 访问这个私有仓库。如果链接无法选择私有仓库，在 Render 选 New → Blueprint，选择 turtle-soup-agent 的 main 分支与根目录 render.yaml。
+2. 确认是免费 Web Service、单实例、新加坡区域。若要求付费，先停止。填写 DEEPSEEK_API_KEY（建议单独创建，按量计费）与 SOUP_HOST_PASSWORD（至少 12 位的独立随机口令）。只在 Render 私密变量中填写，勿将密钥提交至仓库或聊天。
+3. 部署完成后打开服务的 HTTPS 地址，输入昵称和房主口令建房。点「邀请好友」发送完整链接或二维码，不能只发六位号。任何拿到完整邀请链接的人都能加入，不要公开转发。
+4. 免费服务可能休眠，冷启动需等待。房间和计数在内存中，重启会丢失。所有房间共享每个运行实例每 UTC 日 200 次提问和还原上限，失败及缓存命中也计数。重启重置计数，该限制不保证费用上限。无需另建数据库。
+5. 云端仅提供网页、同源 WSS 和 /healthz。RENDER_EXTERNAL_HOSTNAME 和 PORT 由 Render 提供。更新代码后在控制台手动部署。
+
+本机 Docker 和云端独立运行。云端不需要 Windows、防火墙设置、Codex 登录文件或本机数据库。

@@ -22,7 +22,13 @@ const { room: r } = storeToRefs(game);
 const modal = ref("");
 const qr = ref("");
 const origin = ref("");
-const link = computed(() => origin.value + "/room/" + game.code);
+const link = computed(
+  () =>
+    origin.value +
+    "/room/" +
+    game.code +
+    (game.invite ? "#invite=" + game.invite : ""),
+);
 const checking = ref(false);
 watch(modal, async (value) => {
   if (value !== "invite") return;
@@ -30,7 +36,7 @@ watch(modal, async (value) => {
   checking.value = true;
   origin.value = "";
   try {
-    if (local) {
+    if (local && !game.cloud) {
       const res = await fetch("/invite-info", {
         cache: "no-store",
         signal: AbortSignal.timeout(4000),
@@ -106,7 +112,10 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
         <p v-if="checking">正在检查联机地址…</p>
         <template v-else-if="origin">
           <img class="invite-qr" v-if="qr" :src="qr" alt="房间邀请二维码" />
-          <p>朋友连上同一 Wi-Fi，扫码或打开链接，输入昵称就能加入。</p>
+          <p v-if="game.cloud">
+            扫码或打开完整链接即可加入。只分享给受邀朋友。
+          </p>
+          <p v-else>朋友连上同一 Wi-Fi，扫码或打开链接，输入昵称就能加入。</p>
           <input
             class="invite-url"
             aria-label="房间邀请链接"

@@ -12,7 +12,7 @@ type Config struct {
 
 func Parse() Config {
 	var c Config
-	flag.StringVar(&c.Mode, "mode", "demo", "demo | chat | wechat | serve | analyze | check")
+	flag.StringVar(&c.Mode, "mode", "demo", "demo | chat | wechat | serve | cloud | analyze | check")
 	flag.StringVar(&c.File, "puzzle", "puzzle.json", "题目路径")
 	flag.StringVar(&c.Backend, "backend", "", "codex、deepseek 或 api")
 	flag.Parse()
