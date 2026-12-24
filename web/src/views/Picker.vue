@@ -76,9 +76,9 @@ watch(
 select {
   min-width: 0;
   background: white;
-  border: 1px solid #9cbab0;
+  border: 1px solid #dee0e3;
   padding: 9px 3px;
-  border-radius: 9px;
+  border-radius: 6px;
   color: var(--ink);
   font: inherit;
 }

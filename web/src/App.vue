@@ -1,17 +1,8 @@
 <script setup lang="ts">
 import QRCode from "qrcode";
 import { ref, computed, watch } from "vue";
-import {
-  BookOpen,
-  Users,
-  Copy,
-  Check,
-  X,
-  LogOut,
-  Anchor,
-  LifeBuoy,
-  Link2,
-} from "lucide-vue-next";
+import { Users, Copy, Check, X, LifeBuoy, Link2 } from "lucide-vue-next";
+import Workspace from "./Workspace.vue";
 import Room from "./views/Room.vue";
 import Lobby from "./views/Lobby.vue";
 import { copy } from "./copy";
@@ -20,6 +11,7 @@ import { storeToRefs } from "pinia";
 const game = useGame();
 const { room: r } = storeToRefs(game);
 const modal = ref("");
+const covered = ref(false);
 const qr = ref("");
 const origin = ref("");
 const link = computed(
@@ -59,27 +51,14 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 </script>
 
 <template>
-  <header class="top flex items-center justify-between">
-    <div class="flex items-center gap-2">
-      <img src="/turtle.svg" class="logo" alt="" /><strong>浮岛推理社</strong>
-    </div>
-    <div class="flex items-center gap-3">
-      <button class="plain" @click="modal = 'help'">
-        <BookOpen /> 玩法说明
-      </button>
-      <button class="plain" v-if="r" @click="modal = 'leave'">
-        <LogOut />退出
-      </button>
-    </div>
-  </header>
-  <Lobby v-if="!r" />
-  <Room v-else @dialog="modal = $event" />
-  <footer v-if="!r">
-    <Anchor /> 浮岛推理社 <span>✦</span> 用好奇心，捞起真相
-    <a v-if="game.cloud || local" href="/admin" style="color: inherit"
-      >题库管理</a
-    >
-  </footer>
+  <Workspace
+    @cover="covered = $event"
+    @dialog="modal = $event"
+    v-slot="{ notes }"
+  >
+    <Lobby v-if="!r" :notes="notes" :admin="game.cloud || local" />
+    <Room v-else @dialog="modal = $event" />
+  </Workspace>
   <div class="shade" v-if="modal" @click.self="modal = ''">
     <section class="panel dialog" role="dialog" aria-modal="true">
       <button class="close" aria-label="关闭" @click="modal = ''"><X /></button>
@@ -162,5 +141,7 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
       >
     </section>
   </div>
-  <div class="toast" v-if="game.notice" role="alert">{{ game.notice }}</div>
+  <div class="toast" v-if="game.notice && !covered" role="alert">
+    {{ game.notice }}
+  </div>
 </template>

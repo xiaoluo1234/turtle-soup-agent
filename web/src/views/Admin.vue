@@ -276,7 +276,7 @@ function batch() {
 <template>
   <header class="top flex justify-between items-center">
     <a href="/" class="brand"
-      ><img src="/turtle.svg" class="logo" alt="" />浮岛推理社</a
+      ><img src="/work.svg" class="logo" alt="" />项目协作群</a
     ><a href="/">返回游戏 ↗</a>
   </header>
   <main class="admin">
@@ -595,7 +595,7 @@ a {
   margin-bottom: 16px;
 }
 p {
-  color: #506862;
+  color: #646a73;
   font-size: 14px;
   line-height: 1.7;
   margin: 6px 0;
@@ -638,7 +638,7 @@ input:not([type="checkbox"]),
 textarea,
 select {
   background: white;
-  border: 1px solid #b2c6b9;
+  border: 1px solid #dee0e3;
   border-radius: 10px;
   display: block;
   width: 100%;
@@ -669,7 +669,7 @@ textarea {
   gap: 20px;
   align-items: center;
   padding: 16px 0;
-  border-bottom: 1px solid #d9dfd3;
+  border-bottom: 1px solid #dee0e3;
   overflow-wrap: anywhere;
 }
 .entry:last-child {
@@ -724,7 +724,7 @@ textarea {
   transform: translateX(-50%);
   padding: 14px 20px;
   color: white;
-  background: #175f52;
+  background: #3370ff;
   box-shadow: 0 5px 20px #1335;
   border-radius: 14px;
   max-width: 92vw;

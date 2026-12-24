@@ -90,6 +90,18 @@ try {
   }
   await send(b, "今晚一起推理吧");
   await a.getByText("今晚一起推理吧").waitFor();
+  await a.fill(".composer textarea", "保留我的草稿");
+  await a.getByTitle("玩法说明").click();
+  await a.keyboard.press("F8");
+  await a.getByRole("dialog").waitFor({ state: "hidden" });
+  await a.locator(".room").waitFor({ state: "hidden" });
+  await a
+    .locator(".heading strong")
+    .filter({ hasText: "产品迭代周会" })
+    .waitFor();
+  await a.keyboard.press("F8");
+  assert.equal(await a.inputValue(".composer textarea"), "保留我的草稿");
+  await a.fill(".composer textarea", "");
   await a.getByText("获取提示").click();
   await b.getByText(/提示 1：/).waitFor();
   console.log(

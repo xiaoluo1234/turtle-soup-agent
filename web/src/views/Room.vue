@@ -59,7 +59,7 @@ const placeholder = computed(() =>
     ? "问一个能用「是」或「否」回答的问题…"
     : mode.value === "solve"
       ? "写下完整推理，包括关键因果…"
-      : "和其他玩家聊聊你的想法…",
+      : "发送消息至项目协作群…",
 );
 function submit() {
   if (input.value.trim()) game.send(mode.value, input.value.trim());
@@ -102,7 +102,6 @@ const time = (sec: number) =>
     <div class="board">
       <aside>
         <div v-if="r.Phase === 'waiting'" class="panel ready">
-          <img src="/island.svg" alt="海龟侦探" />
           <h2>等待开局</h2>
           <p>
             {{
@@ -183,23 +182,23 @@ const time = (sec: number) =>
       </aside>
       <section class="panel messages">
         <div class="chathead">
-          <MessageCircle />推理现场
+          <MessageCircle />群消息
           <span :class="{ lost: game.status !== 'online' }">{{
             game.status === "online" ? "实时连接" : "重连中…"
           }}</span>
         </div>
         <div class="feed" ref="feed" aria-live="polite">
           <div class="entry ai">
-            <img src="/turtle.svg" alt="" />
+            <img src="/work.svg" alt="" />
             <div>
-              <b>阿龟 <small>AI 主持</small></b>
+              <b>协作助手 <small>AI 主持</small></b>
               <p>
                 {{
                   playing
                     ? "可以开始提问啦！我只回答是非问题，推理完整后请用「还原」提交答案。"
                     : r.Phase === "finished"
                       ? "真相揭晓！下面是本局记录。"
-                      : "欢迎来到浮岛！复制房间号或链接，邀请好友一起玩。"
+                      : "已加入项目协作群。复制房间号或链接，邀请好友一起玩。"
                 }}
               </p>
             </div>
@@ -215,12 +214,12 @@ const time = (sec: number) =>
           >
             <img
               v-if="['answer', 'error'].includes(e.Kind)"
-              src="/turtle.svg"
+              src="/work.svg"
               alt=""
             /><em v-else>{{ Array.from(e.Name)[0] }}</em>
             <div>
               <b
-                >{{ e.Kind === "answer" ? "阿龟" : e.Name }}
+                >{{ e.Kind === "answer" ? "协作助手" : e.Name }}
                 <small>{{
                   kinds.find((k) => k.k === e.Kind)?.label ||
                   (e.Kind === "hint" ? "提示" : "AI 主持")
@@ -231,7 +230,7 @@ const time = (sec: number) =>
             </div>
           </div>
           <div class="thinking" v-if="busy">
-            阿龟正在思考… {{ waited }} 秒 · 可继续讨论
+            协作助手正在思考… {{ waited }} 秒 · 可继续讨论
           </div>
         </div>
         <form class="composer" @submit.prevent="submit">
