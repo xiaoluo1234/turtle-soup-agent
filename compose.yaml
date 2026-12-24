@@ -16,7 +16,9 @@ services:
       timeout: 3s
       retries: 12
   game:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.local
     image: turtle-soup-game:local
     entrypoint: ["/app/soup", "-mode", "serve", "-backend", "${SOUP_BACKEND:-codex}"]
     restart: unless-stopped

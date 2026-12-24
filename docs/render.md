@@ -2,6 +2,8 @@
 
 [用 Render 部署此仓库](https://render.com/deploy?repo=https://github.com/xiaoluo1234/turtle-soup-agent)
 
+手动创建 Web Service 时用仓库根目录和默认 ./Dockerfile，健康检查路径为 /healthz。Dockerfile.local 只供本机 Compose 使用，依赖本机生成的文件。已有服务直接部署 main 的最新提交即可。
+
 1. 登录 Render，授权 GitHub 访问这个私有仓库。如果链接无法选择私有仓库，在 Render 选 New → Blueprint，选择 turtle-soup-agent 的 main 分支与根目录 render.yaml。
 2. 确认是免费 Web Service、单实例、新加坡区域。若要求付费，先停止。填写 DEEPSEEK_API_KEY（建议单独创建，按量计费）与 SOUP_HOST_PASSWORD（至少 12 位的独立随机口令）。只在 Render 私密变量中填写，勿将密钥提交至仓库或聊天。
 3. 部署完成后打开服务的 HTTPS 地址，输入昵称和房主口令建房。点「邀请好友」发送完整链接或二维码，不能只发六位号。任何拿到完整邀请链接的人都能加入，不要公开转发。

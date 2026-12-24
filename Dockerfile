@@ -1,10 +1,24 @@
-FROM golang:1.25-alpine
+FROM node:22-alpine AS ui
+WORKDIR /ui
+COPY web/package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY web/ ./
+RUN VITE_PUBLIC_GAME=true npm run build
+
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ cmd/
+COPY internal/ internal/
+COPY migrations/ migrations/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /soup ./cmd/server
+
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 WORKDIR /app
-RUN addgroup -g 10001 soup && adduser -D -u 10001 -G soup soup && mkdir -p /home/soup/.codex && chown soup:soup /home/soup/.codex
-COPY --chmod=755 data/build/package/vendor/x86_64-unknown-linux-musl/bin/codex /usr/local/bin/codex
-COPY --chmod=755 data/build/soup /app/soup
-COPY puzzles /app/puzzles
-ENV HOME=/home/soup CODEX_HOME=/home/soup/.codex SOUP_LISTEN=0.0.0.0:18765
-USER soup
-ENTRYPOINT ["/app/soup","-mode","serve","-backend","codex"]
-COPY web/dist /app/web/dist
+COPY --from=build /soup ./soup
+COPY --from=ui /ui/dist web/dist
+COPY puzzles/ puzzles/
+USER 10001:10001
+ENTRYPOINT ["/app/soup","-mode","cloud","-backend","deepseek"]
