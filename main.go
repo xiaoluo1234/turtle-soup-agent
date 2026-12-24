@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -19,6 +20,7 @@ import (
 func main() {
 	mode := flag.String("mode", "demo", "demo | chat | wechat | serve | analyze")
 	file := flag.String("puzzle", "puzzle.json", "题目路径")
+	backend := flag.String("backend", "", "codex 或 api，默认使用 codex")
 	flag.Parse()
 	b, err := os.ReadFile(*file)
 	if err != nil {
@@ -28,7 +30,28 @@ func main() {
 	if json.Unmarshal(b, &p) != nil {
 		log.Fatal(invalid)
 	}
-	model := Model{os.Getenv("LLM_BASE_URL"), os.Getenv("LLM_MODEL"), os.Getenv("LLM_API_KEY")}
+	model := Model{}
+	if *mode != "demo" {
+		if *backend == "" {
+			*backend = "codex"
+			if os.Getenv("LLM_BASE_URL") != "" {
+				*backend = "api"
+			}
+		}
+		switch *backend {
+		case "codex":
+			model.CLI, err = codexPath()
+			if err != nil {
+				log.Fatal(err)
+			}
+			model.Name = os.Getenv("SOUP_CODEX_MODEL")
+		case "api":
+			model = Model{Base: os.Getenv("LLM_BASE_URL"), Name: os.Getenv("LLM_MODEL"), Key: os.Getenv("LLM_API_KEY")}
+		default:
+			log.Fatal("未知后端")
+		}
+		log.Println("判题后端", *backend)
+	}
 	ctx := context.Background()
 	if *mode == "analyze" {
 		c, cancel := context.WithTimeout(ctx, time.Minute)
@@ -52,7 +75,7 @@ func main() {
 	case "demo":
 		j = demo
 	case "chat", "serve", "wechat":
-		if model.Base == "" || model.Name == "" {
+		if model.CLI == "" && (model.Base == "" || model.Name == "") {
 			log.Fatal("请设置 LLM_BASE_URL 和 LLM_MODEL")
 		}
 	default:
@@ -109,7 +132,14 @@ func main() {
 		res := a.handle(c, Message{rand.Text(), "cli:" + f[0], f[1], f[2], true})
 		cancel()
 		if res.err != nil {
-			fmt.Println("判定失败，请检查模型配置或输出格式")
+			switch {
+			case errors.Is(res.err, context.DeadlineExceeded):
+				fmt.Println("判题超时，请检查网络和 HTTPS_PROXY。")
+			case errors.Is(res.err, invalid):
+				fmt.Println("判题格式无效，请重试。")
+			default:
+				fmt.Println("处理失败，请检查模型登录、网络及存储配置。")
+			}
 			continue
 		}
 		fmt.Println(res.Reply)

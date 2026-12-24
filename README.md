@@ -17,7 +17,18 @@ Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，�
     A 李四 我来还原 有人发生事故
     A 张三 我来还原 看守人关闭灯塔导航灯，船只失去指引触礁沉没，多人死亡
 
-## 2. 真实模型
+## 2. 使用本机 Codex CLI
+
+    codex.exe login status
+    .\soup.exe -mode chat -backend codex
+
+若未登录，先用 codex login 登录。按第一节格式自由提问。微信、题目分析、HTTP 服务也接受 -backend codex。未指定后端时，设置了 LLM_BASE_URL 就沿用 API，否则使用 Codex。demo 始终离线。
+
+Windows 直接调用 PATH 下的 codex.exe，可能与 npm 的 codex.ps1 版本不同。可用 SOUP_CODEX_BIN 指定绝对路径，用 SOUP_CODEX_MODEL 选择模型。忽略个人 config.toml（包括自定义供应商），使用 CLI 内置 OpenAI 服务和已有登录。无需 API Key。题目、玩家文字及必要历史会交给 OpenAI 处理并使用账号额度。请提前告知玩家。
+
+每次请求在新临时目录运行 codex exec，使用 stdin、只读沙箱、临时会话和 JSON Schema，禁用 shell、应用、插件、记忆和联网搜索。最多同时运行两个进程。判题限时 45 秒，分析限时 60 秒。Windows 未设置 HTTPS_PROXY 或 HTTP_PROXY 时，仅复用已启用且为单个回环 IP 加端口的系统代理，可通过 SOUP_NO_SYSTEM_PROXY=1 关闭。连接超时时先核对代理和登录。
+
+### 可选的兼容 API
 
 需要兼容 POST /chat/completions、temperature=0 和 response_format=json_object 的模型。以下为配置示例，按供应商控制台填写可用型号、基础地址和密钥。基础地址保留供应商要求的版本前缀，不含 /chat/completions。示例未做在线验证。
 
@@ -34,12 +45,12 @@ Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，�
 
 第三方网页版方案，受微信账号登录资格、平台规则和浏览器兼容性影响，可能无法登录、掉线或限制账号。依赖含旧版 Puppeteer，建议只在隔离环境使用测试号。不要分享二维码、会话文件或日志。腾讯 openclaw-weixin 2.4.10 的 channel 声明仅 direct，本项目未用它接群聊。
 
-准备 Node 20、Chrome、唯一名称的测试群、唯一群昵称的机器人账号，先让账号加入群。在同一终端保留上一步模型配置。首次安装或更新依赖执行前两行。本机已安装并检查过。
+准备 Node 20、Chrome、唯一名称的测试群、唯一群昵称的机器人账号，先让账号加入群。确认 Codex 已登录。首次安装或更新依赖执行前两行。本机已安装并检查过。
 
     npm ci --prefix bridge --ignore-scripts --no-audit --no-fund
     node bridge/bot.mjs --check
     $env:SOUP_ROOM='海龟汤测试群'
-    .\soup.exe -mode wechat
+    .\soup.exe -mode wechat -backend codex
 
 若 Chrome 在其他路径，设置 SOUP_CHROME 为浏览器程序绝对路径。检查命令只加载依赖并检查路径，不启动浏览器。桥接启动前会从本地已锁版本的网页版适配器移除关闭 Chrome 沙箱的参数。微信模式自动生成临时令牌并启动 Node 子进程，未向该进程传递模型 Key 或数据库连接配置。服务仅监听 127.0.0.1:18765。保持终端运行，按提示用机器人账号扫码，Ctrl+C 结束。登录受限时停止，先用 chat 模式。
 
@@ -64,4 +75,6 @@ Go 1.25 + Eino Graph + 可选 PostgreSQL + Wechaty 实验桥接。单实例，�
     node --test bridge/forward.test.mjs
     node bridge/smoke.mjs
 
-数据库脚本在本地 Docker 临时启动独立 postgres:17-alpine，回环随机端口免密，仅在可信单用户主机运行，结束自动停止。无 Docker 时普通 go test 跳过数据库项。smoke 使用编译好的 soup.exe、模拟微信事件和本机模拟模型，不访问微信或真实模型。详见 TODO.md。
+数据库脚本在本地 Docker 临时启动独立 postgres:17-alpine，回环随机端口免密，仅在可信单用户主机运行，结束自动停止。无 Docker 时普通 go test 跳过数据库项。默认 smoke 使用编译好的 soup.exe、模拟微信事件和本机模拟模型，不访问微信或真实模型。详见 TODO.md。
+
+额外执行 node bridge/smoke.mjs --codex 可用模拟微信群和真实 Codex 运行双人对局，调用三次在线判题，使用登录账号额度。无须扫码，不会向微信群发消息。

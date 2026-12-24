@@ -108,7 +108,7 @@ func TestModel(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
 	}))
 	defer remote.Close()
-	m := Model{remote.URL + "/v1", "test", "test"}
+	m := Model{Base: remote.URL + "/v1", Name: "test", Key: "test"}
 	if _, e := m.analyze(t.Context(), puzzle(t)); e != nil {
 		t.Fatal(e)
 	}
