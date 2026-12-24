@@ -10,4 +10,8 @@
 4. 免费服务可能休眠，冷启动需等待。房间和计数在内存中，重启会丢失。所有房间共享每个运行实例每 UTC 日 200 次提问和还原上限，失败及缓存命中也计数。重启重置计数，该限制不保证费用上限。无需另建数据库。
 5. 云端仅提供网页、同源 WSS 和 /healthz。RENDER_EXTERNAL_HOSTNAME 和 PORT 由 Render 提供。更新代码后在控制台手动部署。
 
+## 题库与管理入口
+
+在 Environment 设置 SOUP_ADMIN_PASSWORD 和 SOUP_LIBRARY_URL 后重新部署。前者是独立的管理员密码，至少 12 位，不能与房主口令相同。后者是同区域 PostgreSQL 的 Internal Database URL。不要把这些值放进仓库或发给玩家。部署日志显示 persistent=true 后，打开 /admin 进行录入。管理登录接口返回 503 时，请检查管理员密码。详见[题库说明](library.md)。
+
 本机 Docker 和云端独立运行。云端不需要 Windows、防火墙设置、Codex 登录文件或本机数据库。
