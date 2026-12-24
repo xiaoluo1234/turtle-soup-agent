@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"time"
+	"turtle/internal/telemetry"
 
 	"turtle/internal/adapter/http"
 	"turtle/internal/adapter/websocket"
@@ -36,6 +38,9 @@ func webHandler(ctx context.Context, svc application.Service, access application
 	defer cancel()
 	lib, err := application.OpenLibrary(initCtx, bank, store)
 	if err != nil {
+		var dns *net.DNSError
+		var ne net.Error
+		log.Printf("题库初始化失败 result=%s dns=%t network=%t", telemetry.Reason(err), errors.As(err, &dns), errors.As(err, &ne))
 		return nil, errors.New("题库初始化失败，请核对数据库连接")
 	}
 	log.Printf("题库就绪 persistent=%t count=%d", lib.Persistent(), len(lib.Snapshot().Items))

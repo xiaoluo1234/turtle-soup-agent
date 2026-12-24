@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -164,6 +165,13 @@ func Run(c config.Config) error {
 		}
 	}
 	if dsn := os.Getenv("SOUP_LIBRARY_URL"); dsn != "" {
+		dsn = strings.Trim(strings.TrimSpace(dsn), "'\"")
+		u, parseErr := url.Parse(dsn)
+		if parseErr != nil || u.Hostname() == "" || (u.Scheme != "postgresql" && u.Scheme != "postgres") {
+			return errors.New("SOUP_LIBRARY_URL 应为 PostgreSQL Internal Database URL")
+		}
+		_, hasPass := u.User.Password()
+		slog.Info("题库地址检查", "internal", strings.HasPrefix(u.Hostname(), "dpg-") && !strings.Contains(u.Hostname(), "."), "credentials", hasPass, "database", len(u.Path) > 1)
 		db, err := sql.Open("pgx", dsn)
 		if err != nil {
 			return errors.New("题库连接配置错误")
