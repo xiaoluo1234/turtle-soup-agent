@@ -18,6 +18,14 @@
 
 两个容器设置了 unless-stopped。Windows 关机期间不提供服务。更新代码或 puzzles 后重新运行部署脚本。数据卷不是备份。
 
+## Windows PowerShell 5.1 启动微信
+
+如果系统禁止运行 ps1，已部署且装好 Node 20 和微信依赖的电脑可直接运行以下命令，无需更改执行策略。第一次安装依赖用 npm.cmd ci --prefix bridge --ignore-scripts --no-audit --no-fund。
+
+    node .\bridge\start.mjs --direct --room "实际群名"
+
+只验证二维码能否生成时，使用 --probe 替代 --room 及群名。扫码后的操作见下文。
+
 ## 接入普通个人微信群
 
 1. 准备测试号和唯一群名，先让测试号加入群。使用能登录网页版的账号。告知玩家，@ 消息会由 Codex 在线处理，消耗本机账号额度。
