@@ -21,7 +21,10 @@ import (
 	"turtle/internal/domain/room"
 )
 
-type Command struct{ Kind, Name, Code, Token, Text, Password, Invite string }
+type Command struct {
+	Kind, Name, Code, Token, Text, Password, Invite, PuzzleID, Difficulty string
+	Random                                                                bool
+}
 type Client struct {
 	Out             chan []byte
 	active          bool
@@ -31,10 +34,12 @@ type Client struct {
 }
 type table struct {
 	*room.Room
-	clients map[string]*Client
-	puzzle  puzzle.Puzzle
-	lastAI  time.Time
-	invite  string
+	clients  map[string]*Client
+	puzzle   puzzle.Puzzle
+	lastAI   time.Time
+	invite   string
+	seen     map[string]bool
+	previous string
 }
 type Access struct {
 	Host, Password string
@@ -47,15 +52,16 @@ type Rooms struct {
 	mu      sync.Mutex
 	tables  map[string]*table
 	service Service
-	puzzles []puzzle.Puzzle
+	library *Library
 	ctx     context.Context
 }
 
 func NewRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle) *Rooms {
-	return NewRestrictedRooms(ctx, svc, bank, Access{})
+	lib, _ := OpenLibrary(ctx, bank, nil)
+	return NewRestrictedRooms(ctx, svc, lib, Access{})
 }
-func NewRestrictedRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle, access Access) *Rooms {
-	h := &Rooms{access: access, tables: map[string]*table{}, service: svc, puzzles: bank, ctx: ctx}
+func NewRestrictedRooms(ctx context.Context, svc Service, lib *Library, access Access) *Rooms {
+	h := &Rooms{access: access, tables: map[string]*table{}, service: svc, library: lib, ctx: ctx}
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
 		defer ticker.Stop()
@@ -237,11 +243,25 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		return
 	}
 	if cmd.Kind == "start" {
-		p := h.puzzles[t.Round%len(h.puzzles)]
+		if c.id != t.Host || t.Phase == "playing" {
+			c.fail("仅房主可在等待或结算时开局")
+			return
+		}
+		if t.seen == nil {
+			t.seen = map[string]bool{}
+		}
+		entry, ok := t.pick(h.library.Published(), cmd)
+		if !ok {
+			c.fail("没有符合条件的已发布题目，请重新选题")
+			return
+		}
+		p := entry.Puzzle
 		if err := t.Begin(c.id, p.Title, p.Surface, p.HintLimit); err != nil {
 			c.fail(err.Error())
 			return
 		}
+		t.previous = entry.ID
+		t.seen[entry.ID] = true
 		t.puzzle = p
 		t.lastAI = time.Time{}
 		text = "开局"
@@ -314,6 +334,7 @@ func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Messag
 	if result.Err != nil {
 		if kind == "start" {
 			t.Phase = "waiting"
+			delete(t.seen, t.previous)
 			t.Round--
 			t.Title = ""
 			t.Surface = ""

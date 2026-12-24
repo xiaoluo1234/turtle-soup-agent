@@ -131,6 +131,7 @@ func Run(c config.Config) error {
 		}
 	}
 	var repo game.Repository
+	var store application.LibraryStore
 	if c.DatabaseURL != "" && c.Mode != "demo" {
 		db, err := sql.Open("pgx", c.DatabaseURL)
 		if err != nil {
@@ -139,12 +140,13 @@ func Run(c config.Config) error {
 		defer db.Close()
 		initCtx, stop := context.WithTimeout(ctx, 10*time.Second)
 		repo, err = postgres.New(initCtx, db)
+		store = postgres.LibraryStore{DB: db}
 		stop()
 		if err != nil {
 			return errors.New("数据库初始化失败，请核对独立游戏库")
 		}
 	} else {
-		log.Print("内存模式，退出后进度丢失")
+		log.Print("对局使用内存，重启后需重新建房")
 		repo = memory.New()
 	}
 	slog.Info("服务就绪", "mode", c.Mode, "storage", fmt.Sprintf("%T", repo), "lan", os.Getenv("SOUP_WEB_LISTEN") != "")
@@ -161,7 +163,16 @@ func Run(c config.Config) error {
 			return err
 		}
 	}
-	web, err := webHandler(ctx, service, access)
+	if dsn := os.Getenv("SOUP_LIBRARY_URL"); dsn != "" {
+		db, err := sql.Open("pgx", dsn)
+		if err != nil {
+			return errors.New("题库连接配置错误")
+		}
+		defer db.Close()
+		db.SetMaxOpenConns(3)
+		store = postgres.LibraryStore{DB: db}
+	}
+	web, err := webHandler(ctx, service, access, client, store)
 	if err != nil {
 		return err
 	}
@@ -181,7 +192,7 @@ func Run(c config.Config) error {
 		json.NewEncoder(w).Encode(map[string]string{"origin": origin})
 	})
 	mux.Handle("/", web)
-	srv := http.Server{Addr: addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 55 * time.Second}
+	srv := http.Server{Addr: addr, Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 75 * time.Second}
 	if c.Mode == "wechat" {
 		return wechat.Run(&srv, token)
 	}

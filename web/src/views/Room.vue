@@ -13,6 +13,7 @@ import {
   Clock3,
   Link2,
 } from "lucide-vue-next";
+import Picker from "./Picker.vue";
 import { useGame } from "../store";
 import { storeToRefs } from "pinia";
 import { copy } from "../copy";
@@ -25,6 +26,7 @@ const mode = ref("ask"),
   clock = ref(Date.now());
 const tick = setInterval(() => (clock.value = Date.now()), 1000);
 onUnmounted(() => clearInterval(tick));
+const selection = ref<Record<string, string | boolean>>({});
 const host = computed(() => r.value?.Host === id.value);
 const online = computed(() => r.value?.Players.filter((p) => p.Online).length);
 const playing = computed(() => r.value?.Phase === "playing");
@@ -109,10 +111,11 @@ const time = (sec: number) =>
                 : "等房主开始游戏，先来聊聊天吧。"
             }}
           </p>
+          <Picker v-if="host" v-model="selection" />
           <button
             v-if="host"
             class="primary w-full"
-            @click="game.send('start')"
+            @click="game.send('start', '', selection)"
           >
             开始游戏<ArrowRight />
           </button>
@@ -147,10 +150,13 @@ const time = (sec: number) =>
             <Lightbulb />{{ r.Hints >= r.Limit ? "提示已用完" : "获取提示" }}
           </button>
           <div v-else class="finish">
-            <Trophy />{{ r.Winner }} 成功还原！<button
+            <Trophy />{{ r.Winner }} 成功还原！<Picker
+              v-if="host"
+              v-model="selection"
+            /><button
               v-if="host"
               class="primary w-full"
-              @click="game.send('start')"
+              @click="game.send('start', '', selection)"
             >
               再来一局 <ArrowRight />
             </button>

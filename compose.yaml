@@ -30,6 +30,7 @@ services:
     secrets: [db_password, bridge_token]
     environment:
       DEEPSEEK_API_KEY_FILE: /run/secrets/deepseek_key
+      SOUP_ADMIN_PASSWORD: ${SOUP_ADMIN_PASSWORD:-}
       SOUP_TOKEN_FILE: /run/secrets/bridge_token
       SOUP_DB_PASSWORD_FILE: /run/secrets/db_password
       HTTPS_PROXY: ${SOUP_DOCKER_PROXY:-}

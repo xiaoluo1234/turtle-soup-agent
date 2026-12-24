@@ -9,12 +9,14 @@ import (
 	"os"
 	"time"
 
+	"turtle/internal/adapter/http"
 	"turtle/internal/adapter/websocket"
+	"turtle/internal/agent"
 	"turtle/internal/application"
 	"turtle/internal/domain/puzzle"
 )
 
-func webHandler(ctx context.Context, svc application.Service, access application.Access) (http.Handler, error) {
+func webHandler(ctx context.Context, svc application.Service, access application.Access, model agent.Model, store application.LibraryStore) (http.Handler, error) {
 	bank := []puzzle.Puzzle{svc.Puzzle}
 	for _, file := range []string{"puzzles/portrait.json", "puzzles/bell.json"} {
 		data, err := os.ReadFile(file)
@@ -30,10 +32,27 @@ func webHandler(ctx context.Context, svc application.Service, access application
 		}
 		bank = append(bank, p)
 	}
-	handler := websocket.Handler(application.NewRestrictedRooms(ctx, svc, bank, access), access.Host)
+	initCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	lib, err := application.OpenLibrary(initCtx, bank, store)
+	if err != nil {
+		return nil, errors.New("题库初始化失败，请核对数据库连接")
+	}
+	log.Printf("题库就绪 persistent=%t count=%d", lib.Persistent(), len(lib.Snapshot().Items))
+	game := websocket.Handler(application.NewRestrictedRooms(ctx, svc, lib, access), access.Host)
+	handler := http.NewServeMux()
+	handler.Handle("/", game)
+	password := os.Getenv("SOUP_ADMIN_PASSWORD")
+	if password == access.Password {
+		password = ""
+	}
+	httpadapter.LibraryRoutes(handler, lib, model, password)
 	// Optional listener shares rooms but never exposes /message or the bridge token.
 	if addr := os.Getenv("SOUP_WEB_LISTEN"); addr != "" && access.Host == "" {
-		srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
+		lan := http.NewServeMux()
+		lan.Handle("GET /api/puzzles", handler)
+		lan.Handle("/", game)
+		srv := &http.Server{Addr: addr, Handler: lan, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
 		go func() {
 			if err := srv.ListenAndServe(); err != nil {
 				log.Println("联机监听失败", err)

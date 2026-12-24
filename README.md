@@ -84,6 +84,8 @@ Windows 直接调用 PATH 下的 codex.exe，可能与 npm 的 codex.ps1 版本�
 
 ## 4. 题库和存储
 
+网页访问 [/admin](https://turtle-soup-agent.onrender.com/admin) 录题、AI 分析、审核、发布与导出。详见 [题库管理](docs/library.md)。以下文件方式适用于命令行。
+
 复制 puzzles/lighthouse.json 修改。Title、Surface、Solution 分别是标题、汤面、汤底。也可以仅将这三个字段存入 data/raw.json，运行下列命令生成草稿，人工核实后启用。
 
     .\soup.exe -mode analyze -puzzle data/raw.json > draft.json

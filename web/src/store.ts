@@ -145,13 +145,17 @@ export const useGame = defineStore("game", () => {
       );
     };
   }
-  function send(kind: string, text = "") {
+  function send(
+    kind: string,
+    text = "",
+    options: Record<string, string | boolean> = {},
+  ) {
     if (ws?.readyState !== WebSocket.OPEN) {
       notify("正在重新连接");
       return false;
     }
     if (text) sent = draft.value;
-    ws.send(JSON.stringify({ kind, text }));
+    ws.send(JSON.stringify({ kind, text, ...options }));
     return true;
   }
   function leave() {

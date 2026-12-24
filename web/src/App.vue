@@ -76,6 +76,9 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   <Room v-else @dialog="modal = $event" />
   <footer v-if="!r">
     <Anchor /> 浮岛推理社 <span>✦</span> 用好奇心，捞起真相
+    <a v-if="game.cloud || local" href="/admin" style="color: inherit"
+      >题库管理</a
+    >
   </footer>
   <div class="shade" v-if="modal" @click.self="modal = ''">
     <section class="panel dialog" role="dialog" aria-modal="true">
@@ -88,13 +91,12 @@ const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
         </p>
         <h3>02　问问题</h3>
         <p>
-          用「提问」询问能用是或否回答的问题。用「讨论」和朋友交流，不消耗判题次数。卡住时全房共享
-          3 次提示。
+          用「提问」询问能用是或否回答的问题。用「讨论」和朋友交流，不消耗判题次数。卡住时可使用全房共享的提示，次数见汤面。
         </p>
         <h3>03　还原真相</h3>
         <p>
           用「还原」说明发生了什么、为什么。还原度达到
-          80%，核心事实正确、因果完整且没有矛盾即可通关。
+          题目设定的及格分，核心事实正确、因果完整且没有矛盾即可通关。
         </p>
         <p class="privacy">
           提问和还原会提交给在线 AI
