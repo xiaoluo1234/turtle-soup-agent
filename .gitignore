@@ -1,0 +1,9 @@
+.env*
+!.env.example
+*.exe
+*.log
+draft*.json
+data/
+node_modules/
+*.memory-card.json
+*.memory-card.json.*
