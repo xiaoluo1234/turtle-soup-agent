@@ -105,7 +105,30 @@ const time = (sec: number) =>
       </button>
     </section>
     <div class="board">
-      <aside>
+      <aside :key="r.Round + r.Phase">
+        <section v-if="r.Phase === 'finished' && r.Ranking?.length" class="panel ranking" aria-label="本局排行榜">
+          <h2><Trophy />本局排行榜</h2>
+          <ol>
+            <li v-for="p in r.Ranking" :key="p.ID" :class="{ first: p.Rank === 1 }">
+              <div class="rankline">
+                <b>#{{ p.Rank }}</b>
+                <strong>{{ p.Name }}{{ p.ID === id ? '（我）' : '' }}</strong>
+                <b>{{ p.Total }} 分</b>
+              </div>
+              <dl>
+                <div><dt>提问价值</dt><dd>{{ p.Value }}%</dd></div>
+                <div><dt>最佳还原</dt><dd>{{ p.Attempts ? p.Best + '%' : '—' }}</dd></div>
+                <div><dt>精准度</dt><dd>{{ p.Questions ? p.Precision + '%' : '—' }}</dd></div>
+              </dl>
+              <small>命中 {{ p.Hits }} / {{ p.Questions }} 问 · 还原 {{ p.Attempts }} 次</small>
+            </li>
+          </ol>
+          <details>
+            <summary>评分规则 · 满分 100</summary>
+            <p>提问价值占 40%，按首次确认的事实权重累计。最佳还原度占 40%。精准度占 20%，按命中新事实的提问数除以判题提问数计算。</p>
+            <p>直接复用已有答案的重复提问不计，未参与的单项按零分计算。总分四舍五入，同分并列。</p>
+          </details>
+        </section>
         <div v-if="r.Phase === 'waiting'" class="panel ready">
           <h2>等待开局</h2>
           <p>

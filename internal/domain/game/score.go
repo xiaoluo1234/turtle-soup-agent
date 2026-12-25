@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-func (s *Session) SubmitSolution(d Decision) (string, error) {
+func (s *Session) SubmitSolution(user string, d Decision) (string, error) {
 	if !s.Playing {
 		return "", ErrInactive
 	}
@@ -31,6 +31,9 @@ func (s *Session) SubmitSolution(d Decision) (string, error) {
 		}
 	}
 	s.Attempts++
+	stats := s.performance(user)
+	stats.Attempts++
+	stats.Best = max(stats.Best, points/2)
 	result := fmt.Sprintf("还原度 %d%%。", points/2)
 	switch {
 	case conflict:

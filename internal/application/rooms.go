@@ -40,6 +40,7 @@ type table struct {
 	invite   string
 	seen     map[string]bool
 	previous string
+	names    map[string]string
 }
 type Access struct {
 	Host, Password string
@@ -263,6 +264,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		t.previous = entry.ID
 		t.seen[entry.ID] = true
 		t.puzzle = p
+		t.names = make(map[string]string)
 		t.lastAI = time.Time{}
 		text = "开局"
 	} else {
@@ -357,7 +359,13 @@ func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Messag
 		if kind == "ask" && result.Confirmed {
 			t.Clues = append(t.Clues, room.Clue{Question: m.Text, Name: name})
 		}
+		if kind == "ask" || kind == "solve" {
+			t.names[m.User] = name
+		}
 		if result.Won {
+			for _, row := range result.Ranking {
+				t.Ranking = append(t.Ranking, room.RankedPlayer{Standing: row, Name: t.names[row.ID]})
+			}
 			t.Phase = "finished"
 			t.Winner = name
 			t.Ended = time.Now().Unix()

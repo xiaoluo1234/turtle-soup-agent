@@ -15,6 +15,18 @@ export type View = {
   Busy: string;
   Phase: string;
   Winner: string;
+  Ranking?: {
+    ID: string;
+    Name: string;
+    Rank: number;
+    Total: number;
+    Value: number;
+    Best: number;
+    Precision: number;
+    Hits: number;
+    Questions: number;
+    Attempts: number;
+  }[];
   Players: { ID: string; Name: string; Online: boolean }[];
   Clues: { Question: string; Name: string }[] | null;
   Events: EventItem[];

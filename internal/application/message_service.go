@@ -15,11 +15,12 @@ type Message struct {
 }
 
 type Result struct {
-	Hints, Questions, Attempts int    `json:"-"`
-	Confirmed                  bool   `json:"-"`
-	Won                        bool   `json:"-"`
-	RequestID                  string `json:"-"`
-	Stage                      string `json:"-"`
+	Ranking                    []game.Standing `json:"-"`
+	Hints, Questions, Attempts int             `json:"-"`
+	Confirmed                  bool            `json:"-"`
+	Won                        bool            `json:"-"`
+	RequestID                  string          `json:"-"`
+	Stage                      string          `json:"-"`
 	Reply                      string
 	Duplicate                  bool
 	Err                        error `json:"-"`
@@ -67,5 +68,5 @@ func (a Service) Handle(ctx context.Context, m Message) (result Result) {
 	if err != nil {
 		return Result{Err: err}
 	}
-	return Result{Reply: reply, Confirmed: confirmed, Hints: len(session.Used), Questions: len(session.History), Attempts: session.Attempts, Won: !session.Playing && session.Attempts > 0}
+	return Result{Ranking: session.Ranking(), Reply: reply, Confirmed: confirmed, Hints: len(session.Used), Questions: len(session.History), Attempts: session.Attempts, Won: !session.Playing && session.Attempts > 0}
 }

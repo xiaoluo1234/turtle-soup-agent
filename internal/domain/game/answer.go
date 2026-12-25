@@ -13,10 +13,17 @@ func (s *Session) RecordAnswer(user, question string, d Decision) (string, error
 			return "", ErrInvalid
 		}
 	}
+	stats := s.performance(user)
+	stats.Questions++
+	hit := false
 	for _, i := range d.Discover {
 		if s.Found[i] == "" {
 			s.Found[i] = user
+			hit = true
 		}
+	}
+	if hit {
+		stats.Hits++
 	}
 	s.History = append(s.History, QA{question, a})
 	return a, nil

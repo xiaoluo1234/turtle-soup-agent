@@ -131,8 +131,13 @@ try {
       "男子是灯塔看守人，关闭了给船只指引方向的灯塔导航灯，导致船只因失去指引而触礁沉没，造成多人死亡。",
     );
     await a.getByText(/成功还原/).waitFor({ timeout: 82000 });
+    for (const page of [a, b]) {
+      await page.getByText("本局排行榜").waitFor();
+      assert.equal(await page.locator(".ranking li").count(), 2);
+    }
     await a.getByText("再来一局").click();
     await b.getByText("消失的合影").waitFor();
+    assert.equal(await b.locator(".ranking").count(), 0);
     console.log("PASS live answer, win and replay");
   }
   await a.getByRole("button", { name: "退出", exact: true }).click();

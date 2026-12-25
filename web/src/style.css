@@ -559,6 +559,55 @@ kbd {
 .stats b {
   color: var(--ink);
 }
+.ranking h2,
+.rankline,
+.ranking dl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ranking h2 svg {
+  color: #db8800;
+}
+.ranking li {
+  margin: 10px 0;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ranking .first {
+  background: #fff6e4;
+}
+.rankline strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.rankline b {
+  color: var(--teal);
+}
+.first .rankline b {
+  color: #945100;
+}
+.ranking dl {
+  justify-content: space-between;
+  margin: 6px 0;
+}
+.ranking dt,
+.ranking small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ranking dd {
+  font-weight: 600;
+}
+.ranking details {
+  font-size: 13px;
+}
+.ranking summary {
+  cursor: pointer;
+  color: var(--teal);
+}
 .finish svg {
   display: inline;
   color: #ef9e29;

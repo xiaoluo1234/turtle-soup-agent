@@ -29,7 +29,7 @@ func TestScore(t *testing.T) {
 		s := Session{Puzzle: sample(t), Playing: true}
 		d := Decision{Grades: []string{"MATCHED", "MATCHED", "MATCHED", "MATCHED", "MATCHED"}, Causal: &v.chain}
 		d.Grades[v.idx] = v.grade
-		reply, e := s.SubmitSolution(d)
+		reply, e := s.SubmitSolution("A", d)
 		if e != nil || s.Playing == v.pass || strings.Contains(reply, s.Puzzle.Solution) != v.pass {
 			t.Fatal(reply)
 		}
@@ -44,7 +44,7 @@ func TestInvalidDecisionDoesNotMutateSession(t *testing.T) {
 	if _, err := s.RecordAnswer("A", "问题", Decision{Answer: "YES", Discover: []int{1, 99}}); err == nil || len(s.Found) != 0 || len(s.History) != 0 {
 		t.Fatal("invalid facts persisted")
 	}
-	if _, err := s.SubmitSolution(Decision{}); err == nil || !s.Playing || s.Attempts != 0 {
+	if _, err := s.SubmitSolution("A", Decision{}); err == nil || !s.Playing || s.Attempts != 0 {
 		t.Fatal("invalid attempt counted")
 	}
 }

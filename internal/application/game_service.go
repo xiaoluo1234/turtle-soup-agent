@@ -52,7 +52,7 @@ func (a Service) play(ctx context.Context, s *game.Session, m Message) (reply st
 		return "", false, err
 	}
 	if kind == intent.Solve {
-		reply, err = s.SubmitSolution(d)
+		reply, err = s.SubmitSolution(m.User, d)
 		return reply, false, err
 	}
 	reply, err = s.RecordAnswer(m.User, text, d)

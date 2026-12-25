@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"turtle/internal/domain/game"
 )
 
 const MaxPlayers = 8
@@ -22,7 +24,12 @@ type Event struct {
 type Clue struct {
 	Question, Name string
 }
+type RankedPlayer struct {
+	game.Standing
+	Name string
+}
 type View struct {
+	Ranking                                         []RankedPlayer `json:",omitempty"`
 	Clues                                           []Clue
 	Code, Host, Phase, Title, Surface, Busy, Winner string
 	Players                                         []Player

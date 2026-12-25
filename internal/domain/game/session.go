@@ -16,6 +16,7 @@ type Session struct {
 	Used     map[int]bool
 	History  []QA
 	Attempts int
+	Stats    map[string]*Performance
 }
 
 type Decision struct {
