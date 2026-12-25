@@ -12,9 +12,11 @@ type Entry struct {
 	ID, Category, Difficulty string
 	Published                bool
 }
-type Summary struct{ ID, Title, Category, Difficulty string }
+type Summary struct{ ID, Title, Category, Difficulty, Surface string }
 
-func (e Entry) Summary() Summary { return Summary{e.ID, e.Title, e.Category, e.Difficulty} }
+func (e Entry) Summary() Summary {
+	return Summary{ID: e.ID, Title: e.Title, Category: e.Category, Difficulty: e.Difficulty, Surface: e.Surface}
+}
 
 func (e *Entry) Check() error {
 	e.Title = strings.TrimSpace(e.Title)

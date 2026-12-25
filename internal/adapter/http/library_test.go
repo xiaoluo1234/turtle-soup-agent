@@ -2,6 +2,7 @@ package httpadapter
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestLibraryPrivacy(t *testing.T) {
-	lib, _ := application.OpenLibrary(t.Context(), []puzzle.Puzzle{{Title: "谜题", Surface: "秘密汤面", Solution: "秘密汤底"}}, nil)
+	lib, _ := application.OpenLibrary(t.Context(), []puzzle.Puzzle{{Title: "谜题", Surface: "公开汤面", Solution: "秘密汤底"}}, nil)
 	draft := puzzle.Entry{Puzzle: puzzle.Puzzle{Title: "秘密草稿", Surface: "问题", Solution: "秘密答案"}}
 	if err := lib.Apply(t.Context(), application.Edit{Items: []puzzle.Entry{draft}}); err != nil {
 		t.Fatal(err)
@@ -36,8 +37,12 @@ func TestLibraryPrivacy(t *testing.T) {
 	}
 	w := get("/api/puzzles", "")
 	var summaries []map[string]any
-	if w.Code != 200 || strings.Contains(w.Body.String(), "秘密") || json.Unmarshal(w.Body.Bytes(), &summaries) != nil || len(summaries) != 1 || len(summaries[0]) != 4 {
-		t.Fatal("public summary must contain only published metadata")
+	if w.Code != 200 || strings.Contains(w.Body.String(), "秘密") || json.Unmarshal(w.Body.Bytes(), &summaries) != nil || len(summaries) != 1 {
+		t.Fatal("invalid public library response")
+	}
+	want := map[string]any{"ID": "seed-1", "Title": "谜题", "Difficulty": "普通", "Category": "经典", "Surface": "公开汤面"}
+	if !maps.Equal(summaries[0], want) {
+		t.Fatal("public summary must contain only published metadata and surface")
 	}
 	if w = get(path, admin); w.Code != 200 || !strings.Contains(w.Body.String(), "秘密草稿") || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("admin response invalid")
