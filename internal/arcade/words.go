@@ -24,7 +24,9 @@ func validWord(word string) bool {
 	return n >= 2 && n <= 4 && strings.IndexFunc(word, func(c rune) bool { return !unicode.Is(unicode.Han, c) }) < 0
 }
 
-func drawWord(ctx context.Context, model agent.Model, recent []string) string {
+func drawWord(ctx context.Context, model agent.Model, history []string) string {
+	// Limit prompt size only. Both sources must pass the full room history check.
+	recent := history[max(0, len(history)-10):]
 	req, err := agent.NewRequest(wordPrompt, map[string]any{
 		"category": categories[rng.IntN(len(categories))], "recent": recent,
 	})
@@ -34,16 +36,16 @@ func drawWord(ctx context.Context, model agent.Model, recent []string) string {
 		var answer struct {
 			Word string `json:"word"`
 		}
-		if err == nil && ctx.Err() == nil && json.Unmarshal(raw, &answer) == nil && validWord(answer.Word) && !slices.Contains(recent, answer.Word) {
+		if err == nil && ctx.Err() == nil && json.Unmarshal(raw, &answer) == nil && validWord(answer.Word) && !slices.Contains(history, answer.Word) {
 			return answer.Word
 		}
 	}
 	for _, i := range rng.Perm(len(fallbackWords)) {
-		if word := fallbackWords[i]; !slices.Contains(recent, word) {
+		if word := fallbackWords[i]; !slices.Contains(history, word) {
 			return word
 		}
 	}
-	panic("fallback word list must exceed recent history")
+	return ""
 }
 
 // Called under h.mu. Never hold the shared room lock during model I/O.
@@ -56,21 +58,28 @@ func (h *Hub) handle(r *room, p *player, a action) string {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	r.cancelWord = cancel
-	round, recent := r.Round, slices.Clone(r.recent)
+	round, history := r.Round, slices.Clone(r.wordHistory)
 	go func() {
 		defer cancel()
-		word := drawWord(ctx, h.model, recent)
+		word := drawWord(ctx, h.model, history)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		if r.Round != round || r.Phase != "generating" {
 			return
 		}
 		r.cancelWord = nil
-		r.word = word
-		r.recent = append(r.recent, word)
-		if len(r.recent) > 10 {
-			r.recent = r.recent[1:]
+		if word == "" {
+			// An unsuccessful attempt must not consume the painter's turn.
+			r.Round--
+			r.reset()
+			r.broadcast()
+			for _, q := range r.people {
+				q.send(map[string]string{"Error": "暂时没有新题，请房主重新开始"})
+			}
+			return
 		}
+		r.word = word
+		r.wordHistory = append(r.wordHistory, word)
 		r.Letters = utf8.RuneCountInString(word)
 		r.Phase = "draw"
 		r.broadcast()

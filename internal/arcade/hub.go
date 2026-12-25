@@ -54,11 +54,11 @@ type state struct {
 type room struct {
 	state
 	table
-	people     []*player
-	game, word string
-	strokes    int
-	recent     []string
-	cancelWord context.CancelFunc
+	people      []*player
+	game, word  string
+	strokes     int
+	wordHistory []string
+	cancelWord  context.CancelFunc
 }
 
 func (r *room) log(s string) {
