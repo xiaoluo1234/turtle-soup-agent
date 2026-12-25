@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
+	"fmt"
 	"math/big"
 	"slices"
 	"strings"
@@ -38,12 +39,14 @@ type stroke struct {
 	Points       [][2]int
 }
 type action struct {
-	Kind, Name, Code, Password, Text string
-	Bid                              int
-	Cards                            []int
-	Stroke                           stroke
+	Kind, Name, Code, Password, Text, Difficulty string
+	Bid                                          int
+	Cards                                        []int
+	Stroke                                       stroke
 }
 type state struct {
+	Levels                         []drawLevel `json:",omitempty"`
+	Level                          *drawLevel  `json:",omitempty"`
 	Phase, Code, Result            string
 	Names, Log                     []string
 	Scores                         []int
@@ -85,7 +88,8 @@ func (r *room) start() {
 	r.reset()
 	r.Round++
 	if r.game == "draw" {
-		r.Phase = "generating"
+		r.Phase = "choosing"
+		r.Levels = drawLevels
 		r.Turn = (r.Round - 1) % len(r.people)
 	} else {
 		for len(r.Names) < 3 {
@@ -134,6 +138,17 @@ func (r *room) act(p *player, a action) string {
 		for _, q := range r.people {
 			q.send(map[string]bool{"Clear": true})
 		}
+	} else if r.Phase == "choosing" {
+		if i != r.Turn || a.Kind != "choose" {
+			return "请等待本轮画师选择难度"
+		}
+		index := slices.IndexFunc(r.Levels, func(level drawLevel) bool { return level.Name == a.Difficulty })
+		if index < 0 {
+			return "请选择有效难度"
+		}
+		r.Level = &r.Levels[index]
+		r.Levels = nil
+		r.Phase = "generating"
 	} else if r.Phase == "draw" {
 		if i == r.Turn {
 			switch a.Kind {
@@ -174,11 +189,11 @@ func (r *room) act(p *player, a action) string {
 			}
 			r.log(p.name + " · " + text)
 			if text == r.word {
-				p.score += 2
-				r.people[r.Turn].score++
-				r.Scores[i] += 2
-				r.Scores[r.Turn]++
-				r.Result = p.name + " 猜对了！猜中 +2，画师 +1"
+				p.score += r.Level.Guess
+				r.people[r.Turn].score += r.Level.Artist
+				r.Scores[i] = p.score
+				r.Scores[r.Turn] = r.people[r.Turn].score
+				r.Result = fmt.Sprintf("%s 猜对了！猜中 +%d，画师 +%d", p.name, r.Level.Guess, r.Level.Artist)
 				r.Phase = "end"
 			}
 		}

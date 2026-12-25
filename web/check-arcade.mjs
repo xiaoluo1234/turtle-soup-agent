@@ -32,11 +32,21 @@ try {
   }
   await enter(b, "你画我猜", await enter(a, "你画我猜"));
   await a.getByText("开始游戏", { exact: true }).click();
+  async function choose(painter, guesser, level) {
+    const option = (p) => p.locator(".level-picker button").filter({ hasText: level });
+    await option(guesser).waitFor();
+    assert(await option(guesser).isDisabled());
+    assert(await painter.locator(".level-picker").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await option(painter).click();
+    await painter.waitForSelector("canvas.pen");
+    await guesser.waitForSelector("canvas");
+  }
+  await choose(a, b, "困难");
   const word = (await a.locator(".arcade:visible .status").innerText())
     .split("·")
     .at(-1)
     .trim();
-  await b.waitForSelector("canvas");
+  assert.equal(word.length, 4);
   assert(!(await b.locator(".arcade:visible").innerText()).includes(word));
   const box = await a.locator("canvas").boundingBox();
   await a.mouse.move(box.x + 20, box.y + 20);
@@ -52,10 +62,21 @@ try {
   );
   await b.fill(".guess input", word);
   await b.click(".guess button");
-  await a.getByText(/猜对了/).waitFor();
+  await a.getByText(/猜对了！猜中 \+6，画师 \+3/).waitFor();
   await a.getByText("再来一局").click();
-  await b.waitForSelector("canvas.pen");
-  console.log("PASS drawing, guess and rotation");
+  await choose(b, a, "普通");
+  const action = (await b.locator(".arcade:visible .status").innerText()).split("·").at(-1).trim();
+  assert.notEqual(action, word);
+  await a.fill(".guess input", action);
+  await a.click(".guess button");
+  await b.getByText(/猜对了！猜中 \+4，画师 \+2/).waitFor();
+  assert.deepEqual(await a.locator(".players-row small").allTextContents().then(rows => rows.map(row => row.match(/\d+/)[0])), ["7", "8"]);
+  await a.getByText("再来一局").click();
+  await choose(a, b, "简单");
+  await a.getByText("跳过", { exact: true }).click();
+  await b.getByText(/本轮已跳过/).waitFor();
+  assert.deepEqual(errors, []);
+  console.log("PASS drawing, difficulty, scoring, skip and rotation");
   await enter(b, "斗地主", await enter(a, "斗地主"));
   await a.getByText("开始游戏", { exact: true }).click();
   await a.waitForSelector(".hand button");

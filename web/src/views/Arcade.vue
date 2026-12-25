@@ -13,7 +13,10 @@ import { useGame } from "../store";
 const props = defineProps<{ game: "draw" | "cards" }>();
 const draw = props.game === "draw";
 const store = useGame();
+type DrawLevel = { Name: string; Topic: string; Guess: number; Artist: number };
 type State = {
+  Levels?: DrawLevel[];
+  Level?: DrawLevel;
   Phase: string;
   Me: number;
   Names: string[];
@@ -252,7 +255,7 @@ function select(c: number) {
       <p>
         {{
           draw
-            ? "画师根据词语作画，其他人抢答。猜中得 2 分，画师得 1 分。"
+            ? "每轮画师自选难度，其他人抢答。难度越高，首位猜中者和画师得分越高。"
             : "每人叫分一次，最高分成为地主。地主先出完牌获胜，任一农民先出完则农民方获胜。"
         }}
       </p>
@@ -278,7 +281,7 @@ function select(c: number) {
             >{{ i === 0 ? "房主 · " : ""
             }}{{
               draw
-                ? (room.Phase === "draw" && i === room.Turn ? "画师 · " : "") +
+                ? (room.Phase !== "wait" && i === room.Turn ? "画师 · " : "") +
                   room.Scores[i] +
                   " 分"
                 : room.Phase === "wait"
@@ -313,14 +316,34 @@ function select(c: number) {
         </button>
         <p v-else>等待房主开始游戏</p>
       </div>
+      <div v-else-if="room.Phase === 'choosing'" class="level-picker">
+        <h2>第 {{ room.Round }} 局 · {{ mine ? "选择出题难度" : room.Names[room.Turn] + " 正在选择难度" }}</h2>
+        <p>{{ mine ? "选好后立即出题，本局不能改选。" : "等待画师选题，准备抢答。" }}跳过不计分。</p>
+        <button
+          v-for="level in room.Levels"
+          :key="level.Name"
+          :disabled="!mine"
+          @click="send('choose', { difficulty: level.Name })"
+        >
+          <strong>{{ level.Name }}</strong>
+          <span>{{ level.Topic }}</span>
+          <small>猜中 +{{ level.Guess }} · 画师 +{{ level.Artist }}</small>
+        </button>
+      </div>
       <div v-else-if="room.Phase === 'generating'" class="waiting" role="status">
         <Pencil />
-        <h2>正在出题…</h2>
+        <h2>{{ room.Level?.Name }} · 正在出题…</h2>
         <p>第 {{ room.Round }} 局由 {{ room.Names[room.Turn] }} 作画</p>
       </div>
       <template v-else>
         <div class="status">
           <strong>第 {{ room.Round }} 局</strong>
+          <span v-if="room.Level" class="level-badge">
+            {{ room.Level.Name }} · {{ room.Level.Topic }}
+          </span>
+          <small v-if="room.Level && room.Phase === 'draw'">
+            猜中 +{{ room.Level.Guess }} · 画师 +{{ room.Level.Artist }}
+          </small>
           <template v-if="room.Phase === 'end'"
             >{{ room.Result }} {{ draw ? "答案 · " + room.Word : ""
             }}<button v-if="!room.Me" class="smallbtn" @click="send('start')">
@@ -564,6 +587,56 @@ input:focus {
 }
 .players-row small {
   display: block;
+}
+.level-picker {
+  max-width: 460px;
+  margin: 5vh auto;
+  text-align: center;
+}
+.level-picker p {
+  margin: 8px 0 20px;
+  color: #646a73;
+  font-size: 13px;
+}
+.level-picker button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 12px;
+  margin: 10px 0;
+  border: 1px solid #dce4e1;
+  border-radius: 12px;
+  background: white;
+  font-size: 14px;
+}
+.level-picker button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.level-picker button:enabled:hover,
+.level-picker button:focus-visible {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.level-picker strong,
+.level-badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.level-picker button:nth-of-type(2) strong {
+  background: #e7efff;
+  color: #2551a6;
+}
+.level-picker button:nth-of-type(3) strong {
+  background: #ffeddb;
+  color: #a34509;
+}
+.level-picker small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 .waiting {
   text-align: center;
