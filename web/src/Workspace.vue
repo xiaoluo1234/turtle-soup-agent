@@ -21,8 +21,10 @@ import {
   StickyNote,
   CheckSquare,
   MessagesSquare,
+  Moon,
 } from "lucide-vue-next";
 import { useGame } from "./store";
+import Wolf from "./views/Wolf.vue";
 const game = useGame();
 const emit = defineEmits<{ dialog: [name: string]; cover: [value: boolean] }>();
 const chats = [
@@ -90,7 +92,15 @@ const chats = [
     time: "周一",
     lines: ["本周任务已更新", "你有 3 项待办任务"],
   },
+  {
+    title: "夜间值班群",
+    icon: Moon,
+    color: "#5654ac",
+    time: "",
+    lines: ["值班助手：狼人杀 · 七人联机"],
+  },
 ];
+const wolfIndex = chats.findIndex((c) => c.icon === Moon);
 const nav = [
   { label: "消息", icon: MessageCircle, id: 0 },
   { label: "日历", icon: CalendarDays, id: 3 },
@@ -99,7 +109,7 @@ const nav = [
   { label: "公告", icon: LayoutGrid, id: 4 },
   { label: "研发群", icon: Users, id: 6 },
 ];
-const active = ref(0),
+const active = ref(location.hash.startsWith("#wolf=") ? wolfIndex : 0),
   section = ref(0),
   drawer = ref(false),
   query = ref("");
@@ -107,6 +117,10 @@ const chat = computed(() => chats[active.value]);
 const threads = computed(() =>
   chats
     .map((c, i) => ({ ...c, i }))
+    .sort(
+      (a, b) =>
+        (a.i === wolfIndex ? 0.5 : a.i) - (b.i === wolfIndex ? 0.5 : b.i),
+    )
     .filter((c) =>
       [c.title, ...c.lines].some((s) => s.includes(query.value.trim())),
     ),
@@ -119,8 +133,12 @@ function open(i: number, tab = 0) {
   query.value = "";
   emit("dialog", "");
 }
+let previousGame = 0;
 function toggle() {
-  open(active.value ? 0 : 1);
+  if (!active.value || active.value === wolfIndex) {
+    previousGame = active.value;
+    open(1);
+  } else open(previousGame);
 }
 function key(e: KeyboardEvent) {
   if (e.key === "F8" && !e.repeat) {
@@ -132,7 +150,10 @@ function key(e: KeyboardEvent) {
     emit("dialog", "");
   }
 }
-onMounted(() => window.addEventListener("keydown", key));
+onMounted(() => {
+  window.addEventListener("keydown", key);
+  if (active.value === wolfIndex) emit("cover", true);
+});
 onUnmounted(() => window.removeEventListener("keydown", key));
 watch(
   () => game.room?.Code,
@@ -231,7 +252,8 @@ async function save() {
         </div>
       </header>
       <div v-show="!active" class="game"><slot :notes="notes[0]" /></div>
-      <template v-if="active">
+      <KeepAlive><Wolf v-if="active === wolfIndex" /></KeepAlive>
+      <template v-if="active && active !== wolfIndex">
         <div class="feed" :key="active">
           <div class="date">{{ chat.time }}</div>
           <div class="entry" v-for="(line, i) in chat.lines" :key="line">
@@ -256,7 +278,11 @@ async function save() {
           </div>
         </div>
       </template>
-      <form v-if="active || !game.room" class="memo" @submit.prevent="save">
+      <form
+        v-if="active !== wolfIndex && (active || !game.room)"
+        class="memo"
+        @submit.prevent="save"
+      >
         <label><StickyNote />个人备注</label>
         <textarea
           v-model="drafts[active]"

@@ -42,6 +42,7 @@ func webHandler(ctx context.Context, svc application.Service, c config.Config, m
 	rooms := application.NewRooms(ctx, svc, lib, application.Access{Password: c.HostPassword, DailyLimit: 200})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	httpadapter.WolfRoutes(mux, c.HostPassword)
 	httpadapter.LibraryRoutes(mux, lib, model, c.AdminPassword)
 	mux.Handle("/", websocket.Handler(rooms, c.Host))
 	return mux, nil
