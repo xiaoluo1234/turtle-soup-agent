@@ -44,7 +44,7 @@ func webHandler(ctx context.Context, svc application.Service, access application
 		return nil, errors.New("题库初始化失败，请核对数据库连接")
 	}
 	log.Printf("题库就绪 persistent=%t count=%d", lib.Persistent(), len(lib.Snapshot().Items))
-	game := websocket.Handler(application.NewRestrictedRooms(ctx, svc, lib, access), access.Host)
+	game := websocket.Handler(application.NewRestrictedRooms(ctx, svc, lib, access), access.Host, access.Password)
 	handler := http.NewServeMux()
 	handler.Handle("/", game)
 	password := os.Getenv("SOUP_ADMIN_PASSWORD")

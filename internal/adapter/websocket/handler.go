@@ -11,9 +11,11 @@ import (
 	"github.com/gorilla/websocket"
 
 	"turtle/internal/application"
+	"turtle/internal/arcade"
 )
 
-func Handler(h *application.Rooms, publicHost string) http.Handler {
+func Handler(h *application.Rooms, publicHost, password string) http.Handler {
+	games := arcade.New(password)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)
@@ -36,6 +38,10 @@ func Handler(h *application.Rooms, publicHost string) http.Handler {
 		defer conn.Close()
 		conn.SetReadLimit(8192)
 		conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+		if game := r.URL.Query().Get("game"); game == "draw" || game == "cards" {
+			games.Serve(conn, game, write)
+			return
+		}
 		var cmd application.Command
 		if conn.ReadJSON(&cmd) != nil {
 			return

@@ -22,6 +22,8 @@ import {
   CheckSquare,
   MessagesSquare,
 } from "lucide-vue-next";
+import Arcade from "./views/Arcade.vue";
+import { Pencil, Spade } from "lucide-vue-next";
 import { useGame } from "./store";
 const game = useGame();
 const emit = defineEmits<{ dialog: [name: string]; cover: [value: boolean] }>();
@@ -31,7 +33,7 @@ const chats = [
     icon: Users,
     color: "#3370ff",
     time: "",
-    lines: ["协作助手：点击查看项目入口"],
+    lines: ["协作助手：海龟汤 · 点击进入"],
   },
   {
     title: "产品迭代周会",
@@ -90,6 +92,20 @@ const chats = [
     time: "周一",
     lines: ["本周任务已更新", "你有 3 项待办任务"],
   },
+  {
+    title: "创意白板群",
+    icon: Pencil,
+    color: "#13ab87",
+    time: "",
+    lines: ["白板助手：你画我猜 · 点击进入"],
+  },
+  {
+    title: "策略研讨群",
+    icon: Spade,
+    color: "#7965df",
+    time: "",
+    lines: ["策略助手：斗地主 · 点击进入"],
+  },
 ];
 const nav = [
   { label: "消息", icon: MessageCircle, id: 0 },
@@ -107,11 +123,14 @@ const chat = computed(() => chats[active.value]);
 const threads = computed(() =>
   chats
     .map((c, i) => ({ ...c, i }))
+    .sort((a, b) => Number(!!a.time) - Number(!!b.time))
     .filter((c) =>
       [c.title, ...c.lines].some((s) => s.includes(query.value.trim())),
     ),
 );
+let previous = 0;
 function open(i: number, tab = 0) {
+  if (!chats[i].time) previous = i;
   active.value = i;
   emit("cover", !!i);
   section.value = tab;
@@ -120,7 +139,7 @@ function open(i: number, tab = 0) {
   emit("dialog", "");
 }
 function toggle() {
-  open(active.value ? 0 : 1);
+  open(chat.value.time ? previous : 1);
 }
 function key(e: KeyboardEvent) {
   if (e.key === "F8" && !e.repeat) {
@@ -150,7 +169,7 @@ async function save() {
   (notes.value[i] ||= []).push(s);
   drafts.value[i] = "";
   await nextTick();
-  const list = feed.value?.querySelector(".feed");
+  const list = feed.value?.querySelector(i ? ":scope > .feed" : ".game .feed");
   if (list) list.scrollTop = list.scrollHeight;
 }
 </script>
@@ -195,10 +214,12 @@ async function save() {
         /></span>
         <span class="preview"
           ><span
-            >{{ c.title }}<time v-if="c.i">{{ c.time }}</time
+            >{{ c.title }}<time v-if="c.time">{{ c.time }}</time
             ><Pin v-else
           /></span>
-          <small>{{ c.lines.at(-1) }}</small></span
+          <small>{{
+            chat.time && !c.time ? "点击查看项目入口" : c.lines.at(-1)
+          }}</small></span
         >
       </button>
       <p v-if="!threads.length" class="date">没有匹配的会话</p>
@@ -231,7 +252,13 @@ async function save() {
         </div>
       </header>
       <div v-show="!active" class="game"><slot :notes="notes[0]" /></div>
-      <template v-if="active">
+      <KeepAlive
+        ><Arcade
+          v-if="active === 8 || active === 9"
+          :key="active"
+          :game="active === 8 ? 'draw' : 'cards'"
+      /></KeepAlive>
+      <template v-if="chat.time">
         <div class="feed" :key="active">
           <div class="date">{{ chat.time }}</div>
           <div class="entry" v-for="(line, i) in chat.lines" :key="line">
@@ -256,7 +283,11 @@ async function save() {
           </div>
         </div>
       </template>
-      <form v-if="active || !game.room" class="memo" @submit.prevent="save">
+      <form
+        v-if="chat.time || (!active && !game.room)"
+        class="memo"
+        @submit.prevent="save"
+      >
         <label><StickyNote />个人备注</label>
         <textarea
           v-model="drafts[active]"
