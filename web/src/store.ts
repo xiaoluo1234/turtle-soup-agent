@@ -16,6 +16,7 @@ export type View = {
   Phase: string;
   Winner: string;
   Players: { ID: string; Name: string; Online: boolean }[];
+  Clues: { Question: string; Name: string }[] | null;
   Events: EventItem[];
   Limit: number;
   Hints: number;

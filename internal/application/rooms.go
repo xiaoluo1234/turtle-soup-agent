@@ -354,6 +354,9 @@ func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Messag
 		if kind != "start" {
 			t.Add("answer", "主持人", result.Reply)
 		}
+		if kind == "ask" && result.Confirmed {
+			t.Clues = append(t.Clues, room.Clue{Question: m.Text, Name: name})
+		}
 		if result.Won {
 			t.Phase = "finished"
 			t.Winner = name

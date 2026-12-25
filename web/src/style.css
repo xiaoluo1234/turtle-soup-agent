@@ -603,6 +603,59 @@ em {
 .chathead .lost:before {
   background: #e79239;
 }
+.clues {
+  flex: none;
+  margin: 8px 12px 0;
+  padding: 0 12px;
+  background: #f0f5ff;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.clues button {
+  width: 100%;
+  justify-content: flex-start;
+  color: var(--teal);
+  font-weight: 600;
+  padding: 7px 0;
+}
+.clues button svg:last-child {
+  margin-left: auto;
+}
+.clues .open {
+  transform: rotate(180deg);
+}
+.clues ol {
+  max-height: min(18dvh, 160px);
+  overflow-y: auto;
+}
+.clues li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #dce6fa;
+  overflow-wrap: anywhere;
+}
+.clues li b {
+  color: #10765a;
+}
+.clues small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .clues ol {
+    max-height: 10dvh;
+  }
+  .clues li {
+    grid-template-columns: auto 1fr;
+    row-gap: 0;
+  }
+  .clues small {
+    grid-column: 2;
+  }
+}
 .composer .field {
   border: none;
   box-shadow: none;
@@ -762,6 +815,9 @@ em {
     border: 0;
     max-height: 45%;
     flex: none;
+  }
+  .board:has(.clues) aside {
+    max-height: min(45%, max(100px, 100% - 365px));
   }
   .board aside .panel {
     padding: 12px 16px;

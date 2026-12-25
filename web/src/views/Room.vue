@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Copy,
   Lightbulb,
+  Pin,
+  ChevronDown,
   Send,
   MessageCircle,
   Search,
@@ -21,6 +23,9 @@ const game = useGame();
 const { room: r, id, draft: input } = storeToRefs(game);
 const emit = defineEmits<{ dialog: [name: string] }>();
 const collapsed = ref(false);
+const cluesOpen = ref(true);
+const clues = computed(() => [...(r.value?.Clues ?? [])].reverse());
+watch(() => r.value?.Round, () => { cluesOpen.value = true; });
 const mode = ref("ask"),
   feed = ref<HTMLElement>(),
   clock = ref(Date.now());
@@ -187,6 +192,24 @@ const time = (sec: number) =>
             game.status === "online" ? "实时连接" : "重连中…"
           }}</span>
         </div>
+        <section v-if="clues.length" class="clues">
+          <button
+            type="button"
+            :aria-expanded="cluesOpen"
+            aria-controls="confirmed-list"
+            @click="cluesOpen = !cluesOpen"
+          >
+            <Pin />已确认线索 · {{ clues.length }}
+            <ChevronDown :class="{ open: cluesOpen }" />
+          </button>
+          <ol id="confirmed-list" v-show="cluesOpen" aria-label="本局回答为是的提问">
+            <li v-for="clue in clues" :key="clue.Question">
+              <b>是</b>
+              <span>{{ clue.Question }}</span>
+              <small>推理人 · {{ clue.Name }}</small>
+            </li>
+          </ol>
+        </section>
         <div class="feed" ref="feed" aria-live="polite">
           <div class="entry ai">
             <img src="/work.svg" alt="" />

@@ -24,7 +24,13 @@ func TestSeatsAndRounds(t *testing.T) {
 		t.Fatal("started twice")
 	}
 	first := r.Group
-	r.Add("chat", "乙", "消息")
+	r.Clues = append(r.Clues, Clue{Question: "问题", Name: "甲"})
+	for range 101 {
+		r.Add("chat", "乙", "消息")
+	}
+	if len(r.Events) != 100 || len(r.Clues) != 1 {
+		t.Fatal("chat retention affected clues")
+	}
 	r.SetOnline(host, false)
 	now := time.Now()
 	r.Expire(now.Add(time.Minute))
@@ -36,7 +42,7 @@ func TestSeatsAndRounds(t *testing.T) {
 		t.Fatal("no host transfer")
 	}
 	r.Phase = "finished"
-	if r.Begin(guest, "next", "new", 3) != nil || r.Group == first || len(r.Events) != 0 || r.Round != 2 {
+	if r.Begin(guest, "next", "new", 3) != nil || r.Group == first || len(r.Events) != 0 || len(r.Clues) != 0 || r.Round != 2 {
 		t.Fatal("replay")
 	}
 	b, _ := json.Marshal(r.View)

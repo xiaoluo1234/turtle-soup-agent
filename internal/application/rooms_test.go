@@ -44,12 +44,21 @@ func TestWebRoom(t *testing.T) {
 		t.Fatal("id accepted as token")
 	}
 	h.Act(a, Command{Kind: "start"})
-	if latest(t, b).Surface != "谜面" {
+	if latest(t, b).Surface != "谜面" || latest(t, a).Surface != "谜面" {
 		t.Fatal("start")
 	}
 	h.Act(b, Command{Kind: "hint"})
-	if latest(t, a).Round != 1 {
+	if latest(t, a).Hints != 1 || latest(t, b).Hints != 1 {
 		t.Fatal("round")
+	}
+	h.mu.Lock()
+	b.last = time.Time{}
+	h.mu.Unlock()
+	h.Act(b, Command{Kind: "ask", Text: "他在船上吗？"})
+	v1 := latest(t, a)
+	want := room.Clue{Question: "他在船上吗？", Name: "乙"}
+	if len(v1.Clues) != 1 || v1.Clues[0] != want {
+		t.Fatalf("unexpected shared clues: %+v", v1.Clues)
 	}
 	h.Disconnect(b, false)
 	b2, err := h.Connect(Command{Kind: "join", Code: code, Token: b.token})
@@ -57,6 +66,9 @@ func TestWebRoom(t *testing.T) {
 		t.Fatal("resume")
 	}
 	v := latest(t, b2)
+	if len(v.Clues) != 1 || v.Clues[0] != want {
+		t.Fatal("lost clue on reconnect")
+	}
 	if len(v.Players) != 2 {
 		t.Fatal("ghost seat")
 	}

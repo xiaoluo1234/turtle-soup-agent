@@ -19,7 +19,11 @@ type Event struct {
 	Kind, Name, Text string
 	At               int64
 }
+type Clue struct {
+	Question, Name string
+}
 type View struct {
+	Clues                                           []Clue
 	Code, Host, Phase, Title, Surface, Busy, Winner string
 	Players                                         []Player
 	Events                                          []Event
@@ -108,6 +112,6 @@ func (r *Room) Begin(id, title, surface string, limit int) error {
 		return errors.New("仅房主可在等待或结算时开局")
 	}
 	r.Group = "web:" + rand.Text()
-	r.View = View{Code: r.Code, Host: r.Host, Players: r.Players, Phase: "playing", Title: title, Surface: surface, Limit: limit, Round: r.Round + 1, Started: time.Now().Unix(), Events: []Event{}}
+	r.View = View{Code: r.Code, Host: r.Host, Players: r.Players, Phase: "playing", Title: title, Surface: surface, Limit: limit, Round: r.Round + 1, Started: time.Now().Unix(), Clues: []Clue{}, Events: []Event{}}
 	return nil
 }

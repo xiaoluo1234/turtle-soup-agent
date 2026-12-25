@@ -20,27 +20,28 @@ type Service struct {
 	Judge  Judge
 }
 
-func (a Service) play(ctx context.Context, s *game.Session, m Message) (string, error) {
+func (a Service) play(ctx context.Context, s *game.Session, m Message) (reply string, confirmed bool, err error) {
 	kind, text := intent.Parse(m.Text)
 	if kind == intent.Start {
-		return s.Start(a.Puzzle, m.User)
+		reply, err = s.Start(a.Puzzle, m.User)
+		return reply, false, err
 	}
 	if !s.Join(m.User) {
-		return "请先发送「开始游戏」。", nil
+		return "请先发送「开始游戏」。", false, nil
 	}
 	switch kind {
 	case intent.Hint:
-		return s.RequestHint(), nil
+		return s.RequestHint(), false, nil
 	case intent.Progress:
-		return s.Progress(), nil
+		return s.Progress(), false, nil
 	case intent.Solve:
 		if text == "" {
-			return "请在还原指令后写出推理。", nil
+			return "请在还原指令后写出推理。", false, nil
 		}
 	case intent.Ask:
 		if answer, ok := s.Previous(text); ok {
 			telemetry.Log(ctx).Info("复用已答问题")
-			return answer, nil
+			return answer, false, nil
 		}
 	}
 	at := time.Now()
@@ -48,10 +49,12 @@ func (a Service) play(ctx context.Context, s *game.Session, m Message) (string, 
 	d, err := a.Judge.Evaluate(ctx, s.Puzzle, s.History, kind, text)
 	telemetry.Stage(ctx, "模型判定", at, err, "grades", len(d.Grades), "discoveries", len(d.Discover))
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if kind == intent.Solve {
-		return s.SubmitSolution(d)
+		reply, err = s.SubmitSolution(d)
+		return reply, false, err
 	}
-	return s.RecordAnswer(m.User, text, d)
+	reply, err = s.RecordAnswer(m.User, text, d)
+	return reply, err == nil && d.Answer == "YES", err
 }
