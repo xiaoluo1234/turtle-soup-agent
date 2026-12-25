@@ -3,12 +3,16 @@ services:
     name: turtle-soup-party
     runtime: docker
     plan: free
-    region: singapore
+    region: oregon
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeployTrigger: off
     envVars:
       - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: SOUP_ADMIN_PASSWORD
+        sync: false
+      - key: SOUP_LIBRARY_URL
         sync: false
       - key: SOUP_HOST_PASSWORD
         sync: false

@@ -30,13 +30,20 @@ func latest(t *testing.T, c *Client) room.View {
 }
 func TestWebRoom(t *testing.T) {
 	p := puzzle.Puzzle{Title: "标题", Surface: "谜面", Solution: "SECRET", Facts: []puzzle.Fact{{Text: "SECRET", Weight: 100, Hint: "提示"}}, HintLimit: 1, HintOrder: []int{1}, Pass: 80}
-	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: &countingJudge{}}, []puzzle.Puzzle{p})
-	a, err := h.Connect(Command{Kind: "create", Name: "甲"})
+	lib, _ := OpenLibrary(t.Context(), []puzzle.Puzzle{p}, nil)
+	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: &countingJudge{}}, lib, Access{Password: "host-pass"})
+	if _, err := h.Connect(Command{Kind: "create", Name: "甲"}); err == nil {
+		t.Fatal("missing password accepted")
+	}
+	a, err := h.Connect(Command{Kind: "create", Name: "甲", Password: "host-pass"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	code := a.table.Code
-	b, err := h.Connect(Command{Kind: "join", Name: "乙", Code: code})
+	if _, err := h.Connect(Command{Kind: "join", Name: "乙", Code: code}); err == nil {
+		t.Fatal("missing invitation accepted")
+	}
+	b, err := h.Connect(Command{Kind: "join", Name: "乙", Code: code, Invite: a.table.invite})
 	if err != nil {
 		t.Fatal(err)
 	}

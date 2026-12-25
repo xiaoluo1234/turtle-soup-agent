@@ -11,7 +11,7 @@ import (
 
 func Analyze(ctx context.Context, m agent.Model, p puzzle.Puzzle) (puzzle.Puzzle, error) {
 	var draft puzzle.Puzzle
-	req, err := agent.NewRequest(prompt.Analysis, prompt.DraftSchema, p)
+	req, err := agent.NewRequest(prompt.Analysis, p)
 	if err != nil {
 		return draft, err
 	}

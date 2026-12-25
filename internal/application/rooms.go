@@ -43,8 +43,8 @@ type table struct {
 	names    map[string]string
 }
 type Access struct {
-	Host, Password string
-	DailyLimit     int
+	Password   string
+	DailyLimit int
 }
 type Rooms struct {
 	access  Access
@@ -57,11 +57,7 @@ type Rooms struct {
 	ctx     context.Context
 }
 
-func NewRooms(ctx context.Context, svc Service, bank []puzzle.Puzzle) *Rooms {
-	lib, _ := OpenLibrary(ctx, bank, nil)
-	return NewRestrictedRooms(ctx, svc, lib, Access{})
-}
-func NewRestrictedRooms(ctx context.Context, svc Service, lib *Library, access Access) *Rooms {
+func NewRooms(ctx context.Context, svc Service, lib *Library, access Access) *Rooms {
 	h := &Rooms{access: access, tables: map[string]*table{}, service: svc, library: lib, ctx: ctx}
 	go func() {
 		ticker := time.NewTicker(15 * time.Second)
@@ -127,7 +123,7 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 	defer h.mu.Unlock()
 	var t *table
 	if cmd.Kind == "create" {
-		if h.access.Password != "" && subtle.ConstantTimeCompare([]byte(cmd.Password), []byte(h.access.Password)) != 1 {
+		if h.access.Password == "" || subtle.ConstantTimeCompare([]byte(cmd.Password), []byte(h.access.Password)) != 1 {
 			return nil, errors.New("房主口令不正确")
 		}
 		if len(h.tables) >= 64 {
@@ -146,7 +142,7 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 		}
 	} else if cmd.Kind == "join" {
 		t = h.tables[cmd.Code]
-		if h.access.Password != "" && cmd.Token == "" && (t == nil || cmd.Invite == "" || cmd.Invite != t.invite) {
+		if cmd.Token == "" && (t == nil || cmd.Invite == "" || cmd.Invite != t.invite) {
 			return nil, errors.New("请使用房主分享的完整邀请链接")
 		}
 	}
@@ -178,7 +174,7 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 		c.id = id
 		c.token = rand.Text()
 	}
-	if h.access.Password != "" && t.invite == "" {
+	if t.invite == "" {
 		t.invite = rand.Text()
 	}
 	h.tables[t.Code] = t
@@ -266,28 +262,15 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		t.puzzle = p
 		t.names = make(map[string]string)
 		t.lastAI = time.Time{}
-		text = "开局"
+		text = ""
 	} else {
 		if t.Phase != "playing" {
 			c.fail("请等待房主开局")
 			return
 		}
-		switch cmd.Kind {
-		case "ask":
-			if kind, _ := intent.Parse(text); kind != intent.Ask {
-				c.fail("请使用对应的操作按钮")
-				return
-			}
-		case "solve":
-			if text != "" {
-				text = "我来还原 " + text
-			}
-		case "hint":
-			text = "提示"
-		default:
-			return
-		}
-		if text == "" {
+		if cmd.Kind == "hint" {
+			text = ""
+		} else if (cmd.Kind != "ask" && cmd.Kind != "solve") || text == "" {
 			return
 		}
 		if cmd.Kind != "hint" {
@@ -316,7 +299,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 	t.broadcast()
 	svc := h.service
 	svc.Puzzle = t.puzzle
-	msg := Message{Group: t.Group, ID: rand.Text(), User: c.id, Text: text, Mentioned: true}
+	msg := Message{Kind: intent.Kind(cmd.Kind), Group: t.Group, ID: rand.Text(), User: c.id, Text: text}
 	ctx := telemetry.With(h.ctx, slog.With("room", t.Code, "round", t.Round, "player", c.id[:6], "action", cmd.Kind))
 	go h.evaluate(ctx, t, svc, msg, c.name)
 }

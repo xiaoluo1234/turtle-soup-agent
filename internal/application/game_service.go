@@ -3,11 +3,11 @@ package application
 import (
 	"context"
 	"time"
-	"turtle/internal/telemetry"
 
 	"turtle/internal/agent/intent"
 	"turtle/internal/domain/game"
 	"turtle/internal/domain/puzzle"
+	"turtle/internal/telemetry"
 )
 
 type Judge interface {
@@ -21,23 +21,17 @@ type Service struct {
 }
 
 func (a Service) play(ctx context.Context, s *game.Session, m Message) (reply string, confirmed bool, err error) {
-	kind, text := intent.Parse(m.Text)
+	kind, text := m.Kind, m.Text
 	if kind == intent.Start {
 		reply, err = s.Start(a.Puzzle, m.User)
 		return reply, false, err
 	}
 	if !s.Join(m.User) {
-		return "请先发送「开始游戏」。", false, nil
+		return "请等待房主开局。", false, nil
 	}
 	switch kind {
 	case intent.Hint:
 		return s.RequestHint(), false, nil
-	case intent.Progress:
-		return s.Progress(), false, nil
-	case intent.Solve:
-		if text == "" {
-			return "请在还原指令后写出推理。", false, nil
-		}
 	case intent.Ask:
 		if answer, ok := s.Previous(text); ok {
 			telemetry.Log(ctx).Info("复用已答问题")

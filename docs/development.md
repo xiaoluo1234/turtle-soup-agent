@@ -1,26 +1,39 @@
-# 开发与回归
+# 本机开发
 
-从仓库根目录运行，使用 Go 1.25、Node 20。微信依赖安装见 [README](../README.md)。
+准备 Go 1.25、Node.js 22 和 PowerShell 7。在仓库根目录执行以下命令。服务从当前目录读取 `puzzles/` 和 `web/dist/`。
 
-## 日常验证
+```powershell
+npm.cmd ci --prefix web
+npm.cmd run build --prefix web
+$env:DEEPSEEK_API_KEY = Read-Host "DeepSeek API Key" -MaskInput
+$env:SOUP_HOST_PASSWORD = Read-Host "房主口令" -MaskInput
+$env:SOUP_ADMIN_PASSWORD = Read-Host "独立管理密码" -MaskInput
+go run ./cmd/server
+```
 
-    go fmt ./...
-    go vet ./...
-    go test -count=1 ./...
-    go build -o soup.exe ./cmd/server
-    node --test bridge/forward.test.mjs
-    node bridge/smoke.mjs
+两种口令各用至少 12 位随机字符。打开 [游戏首页](http://127.0.0.1:10000/) 或 [题库后台](http://127.0.0.1:10000/admin)。本机开发请留空 `RENDER_EXTERNAL_HOSTNAME`，使用默认端口。未配置数据库时，重启会丢失题库修改。需要持久化时使用[独立开发库](render.md)。
 
-普通 go test 在未提供 SOUP_TEST_DATABASE_URL 时跳过两项数据库测试。运行 ./test-db.ps1 可在临时 Docker PostgreSQL 中验证重连去重及旧 JSON 快照恢复。脚本使用仅本机回环可见的临时免密端口，请在可信机器上执行。
+修改前端时，可另开终端运行 `npm.cmd run dev --prefix web`。Vite 将 `/api` 和 `/ws` 转发到 `127.0.0.1:10000`。要验证内置网页，请重新构建前端后访问 Go 服务。
 
-## 真实模型与微信
+## 回归检查
 
-    node bridge/smoke.mjs --codex
+```powershell
+go vet ./...
+go test ./...
+./test-db.ps1
+```
 
-这条命令使用真实 Codex 登录额度，模拟微信群事件，不会向群内发消息。真实微信需要独立测试群，按 README 进行扫码和交叉提问。检查其他群、私聊和未 @ 的消息均不触发回复。
+`test-db.ps1` 需要 Docker，运行期间创建独立的临时 PostgreSQL 17 容器，结束后自动清理。
 
-## 开发约定
+浏览器测试使用 Chrome。安装位置不同时设置 `SOUP_CHROME` 为浏览器可执行文件路径。先构建网页，然后在另一个终端执行以下命令。
 
-- 领域包只依赖标准库和领域类型。业务规则优先写领域测试。
-- 模型改变时同时检查提示词、输出结构和非法响应处理。提示词编译进程序，修改后需要重新构建。
-- 修改 Session 的 JSON 字段前先补旧快照恢复测试。任何存储实现都不能提前暴露未保存的状态。
+```powershell
+Push-Location web
+try { node check-admin.mjs } finally { Pop-Location }
+
+New-Item -ItemType Directory -Force data | Out-Null
+$env:SOUP_HOST_PASSWORD = Read-Host "测试服务的房主口令" -MaskInput
+node web/check.mjs
+```
+
+后台测试使用模拟接口。双人测试需要启动使用内置题目的临时服务，默认访问 `http://127.0.0.1:10000`，可用 `SOUP_TEST_URL` 覆盖。截图写入 `data/`。仅在需要真实判题时运行 `node web/check.mjs --live`，这会发送测试内容并产生模型费用。

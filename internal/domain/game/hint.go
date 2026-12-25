@@ -6,7 +6,7 @@ import (
 
 func (s *Session) RequestHint() string {
 	if !s.Playing {
-		return "请先发送「开始游戏」。"
+		return "请等待房主开局。"
 	}
 	if len(s.Used) >= s.Puzzle.HintLimit {
 		return "本局提示已用完。"

@@ -8,19 +8,18 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
-	"sync"
 	"testing"
 
-	"turtle/internal/adapter/http"
 	"turtle/internal/agent"
 	"turtle/internal/agent/analyzer"
 	"turtle/internal/agent/graph"
+	"turtle/internal/agent/intent"
 	"turtle/internal/application"
-	"turtle/internal/dispatcher"
+
 	"turtle/internal/domain/game"
 	"turtle/internal/domain/puzzle"
-	"turtle/internal/infrastructure/llm/mock"
-	"turtle/internal/infrastructure/llm/openai"
+
+	"turtle/internal/infrastructure/llm/deepseek"
 	"turtle/internal/infrastructure/persistence/memory"
 	"turtle/internal/infrastructure/persistence/postgres"
 )
@@ -34,53 +33,49 @@ func sample(t *testing.T) puzzle.Puzzle {
 	return p
 }
 
-func app(t *testing.T, repo game.Repository, model agent.Model) *dispatcher.Dispatcher {
+func app(t *testing.T, repo game.Repository, model agent.Model) application.Service {
 	t.Helper()
 	w, err := graph.New(t.Context(), model)
 	if err != nil {
 		t.Fatal(err)
 	}
 	service := application.Service{Repo: repo, Puzzle: sample(t), Judge: w}
-	return dispatcher.New(t.Context(), service.Handle)
+	return service
 }
 
-func send(t *testing.T, a *dispatcher.Dispatcher, group, user, text, want string) {
+func send(t *testing.T, a application.Service, group, user string, kind intent.Kind, text, want string) {
 	t.Helper()
-	res := a.Handle(t.Context(), application.Message{ID: rand.Text(), Group: group, User: user, Text: text, Mentioned: true})
+	res := a.Handle(t.Context(), application.Message{Kind: kind, ID: rand.Text(), Group: group, User: user, Text: text})
 	if res.Err != nil || !strings.Contains(res.Reply, want) {
 		t.Fatalf("%v %s", res.Err, res.Reply)
 	}
 }
 
-func TestGroups(t *testing.T) {
-	a := app(t, memory.New(), mock.Client{})
-	send(t, a, "A", "1", "开局", "消失")
-	send(t, a, "A", "2", "他是灯塔看守人吗", "是。")
-	send(t, a, "A", "2", "他是故意杀人吗", "否。")
-	send(t, a, "B", "3", "进度", "请先")
-	send(t, a, "A", "1", "提示", "这束光")
-	send(t, a, "A", "1", "提示", "海上")
-	send(t, a, "A", "1", "提示", "建筑")
-	send(t, a, "A", "1", "提示", "用完")
-	send(t, a, "A", "1", "还原 其他", "未通过")
-	send(t, a, "A", "2", "进度", "玩家 2 人")
-	send(t, a, "A", "2", "我来还原 看守人关闭灯塔导航灯，船只失去指引触礁沉没，多人死亡", "通关")
-	send(t, a, "A", "2", "提示", "请先")
+func snapshot(t *testing.T, a application.Service, group string) game.Session {
+	t.Helper()
+	s, _, err := a.Repo.Load(t.Context(), game.MessageKey{Group: group, ID: rand.Text()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
-func TestConcurrent(t *testing.T) {
-	a := app(t, memory.New(), mock.Client{})
-	send(t, a, "A", "1", "开局", "消失")
-	var wg sync.WaitGroup
-	for range 20 {
-		wg.Go(func() {
-			if r := a.Handle(t.Context(), application.Message{ID: "same", Group: "A", User: "1", Text: "提示", Mentioned: true}); r.Err != nil {
-				t.Error(r.Err)
-			}
-		})
+func TestGroups(t *testing.T) {
+	a := app(t, memory.New(), fixtureModel{})
+	send(t, a, "A", "1", intent.Start, "", "消失")
+	send(t, a, "A", "2", intent.Ask, "他是灯塔看守人吗", "是。")
+	send(t, a, "A", "2", intent.Ask, "他是故意杀人吗", "否。")
+	send(t, a, "B", "3", intent.Hint, "", "请等待")
+	send(t, a, "A", "1", intent.Hint, "", "这束光")
+	send(t, a, "A", "1", intent.Hint, "", "海上")
+	send(t, a, "A", "1", intent.Hint, "", "建筑")
+	send(t, a, "A", "1", intent.Hint, "", "用完")
+	send(t, a, "A", "1", intent.Solve, "其他", "未通过")
+	if len(snapshot(t, a, "A").Players) != 2 {
+		t.Fatal("expected two players")
 	}
-	wg.Wait()
-	send(t, a, "A", "1", "进度", "1/3")
+	send(t, a, "A", "2", intent.Solve, "看守人关闭灯塔导航灯，船只失去指引触礁沉没，多人死亡", "通关")
+	send(t, a, "A", "2", intent.Hint, "", "请等待")
 }
 
 func TestModel(t *testing.T) {
@@ -110,35 +105,17 @@ func TestModel(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"choices": []any{map[string]any{"message": map[string]string{"content": content}}}})
 	}))
 	defer remote.Close()
-	m := openai.Client{Base: remote.URL + "/v1", Name: "test", Key: "test"}
+	m := deepseek.Client{Base: remote.URL + "/v1", Name: "test", Key: "test"}
 	if _, e := analyzer.Analyze(t.Context(), m, sample(t)); e != nil {
 		t.Fatal(e)
 	}
 	a := app(t, memory.New(), m)
-	send(t, a, "A", "1", "开局", "消失")
-	send(t, a, "A", "1", "他是看守人吗", "是。")
-	if r := a.Handle(t.Context(), application.Message{ID: "x", Group: "A", User: "1", Text: "恶意", Mentioned: true}); r.Err == nil || r.Reply != "" {
+	send(t, a, "A", "1", intent.Start, "", "消失")
+	send(t, a, "A", "1", intent.Ask, "他是看守人吗", "是。")
+	if r := a.Handle(t.Context(), application.Message{Kind: intent.Ask, ID: "x", Group: "A", User: "1", Text: "恶意"}); r.Err == nil || r.Reply != "" {
 		t.Fatal("leak")
 	}
-	send(t, a, "A", "1", "还原 解释", "80%。通关")
-}
-
-func TestBridge(t *testing.T) {
-	a := app(t, memory.New(), mock.Client{})
-	for _, v := range []struct {
-		key, body, want string
-		code            int
-	}{
-		{"invalid", "{}", "", 401}, {"test", "{}", `"Reply":""`, 200}, {"test", `{"ID":"a","Group":"A","User":"1","Mentioned":true,"Text":"开局"}`, "消失", 200},
-	} {
-		r := httptest.NewRequest("POST", "/message", strings.NewReader(v.body))
-		r.Header.Set("Authorization", "Bearer "+v.key)
-		w := httptest.NewRecorder()
-		httpadapter.New("test", a.Handle).ServeHTTP(w, r)
-		if w.Code != v.code || !strings.Contains(w.Body.String(), v.want) {
-			t.Fatal(w.Code, w.Body.String())
-		}
-	}
+	send(t, a, "A", "1", intent.Solve, "解释", "80%。通关")
 }
 
 func TestPostgres(t *testing.T) {
@@ -156,15 +133,17 @@ func TestPostgres(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		a := app(t, s, mock.Client{})
+		a := app(t, s, fixtureModel{})
 		if i == 0 {
-			send(t, a, group, "1", "开局", "消失")
+			send(t, a, group, "1", intent.Start, "", "消失")
 		}
-		r := a.Handle(t.Context(), application.Message{ID: "same", Group: group, User: "1", Text: "提示", Mentioned: true})
+		r := a.Handle(t.Context(), application.Message{Kind: intent.Hint, ID: "same", Group: group, User: "1", Text: ""})
 		if r.Err != nil || r.Duplicate != (i == 1) {
 			t.Fatal(r.Err)
 		}
-		send(t, a, group, "1", "进度", "1/3")
+		if len(snapshot(t, a, group).Used) != 1 {
+			t.Fatal("expected one hint")
+		}
 		db.Close()
 	}
 }
@@ -196,8 +175,11 @@ func TestLegacySnapshot(t *testing.T) {
 	if _, err = db.ExecContext(t.Context(), "INSERT INTO soup_games(gid,state) VALUES($1,$2)", group, old); err != nil {
 		t.Fatal(err)
 	}
-	a := app(t, repo, mock.Client{})
-	send(t, a, group, "2", "旧问题", "是。")
-	send(t, a, group, "2", "进度", "玩家 2 人，已问 1 次，已用提示 1/3，尝试还原 2 次")
-	send(t, a, group, "2", "提示", "海上")
+	a := app(t, repo, fixtureModel{})
+	send(t, a, group, "2", intent.Ask, "旧问题", "是。")
+	s := snapshot(t, a, group)
+	if len(s.Players) != 2 || len(s.History) != 1 || len(s.Used) != 1 || s.Attempts != 2 {
+		t.Fatal("unexpected restored progress")
+	}
+	send(t, a, group, "2", intent.Hint, "", "海上")
 }

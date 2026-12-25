@@ -54,6 +54,7 @@ try {
   assert.equal(data.Version, 1);
   page.on("dialog", (dialog) => dialog.accept());
   await click("一键导入");
+  await page.getByText("本批共 2 题，已发布 1 题。").waitFor();
   await page.getByText("《甲》分析失败").waitFor();
   assert.deepEqual(calls, ["甲", "乙"]);
   assert.deepEqual(data.Items.map((e) => e.Published), [true, false, true]);

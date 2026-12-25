@@ -1,17 +1,33 @@
-# 公网联机
+# Render 部署
 
-[用 Render 部署此仓库](https://render.com/deploy?repo=https://github.com/xiaoluo1234/turtle-soup-agent)
+## 发布方式
 
-手动创建 Web Service 时用仓库根目录和默认 ./Dockerfile，健康检查路径为 /healthz。Dockerfile.local 只供本机 Compose 使用，依赖本机生成的文件。已有服务直接部署 main 的最新提交即可。
+现有服务跟踪 `main`，推送会触发部署。本地提交不会更新线上服务。部署重启会结束所有房间，请避开对局时间。
 
-1. 登录 Render，授权 GitHub 访问这个私有仓库。如果链接无法选择私有仓库，在 Render 选 New → Blueprint，选择 turtle-soup-agent 的 main 分支与根目录 render.yaml。
-2. 确认是免费 Web Service、单实例、新加坡区域。若要求付费，先停止。填写 DEEPSEEK_API_KEY（建议单独创建，按量计费）与 SOUP_HOST_PASSWORD（至少 12 位的独立随机口令）。只在 Render 私密变量中填写，勿将密钥提交至仓库或聊天。
-3. 部署完成后打开服务的 HTTPS 地址，输入昵称和房主口令建房。点「邀请好友」发送完整链接或二维码，不能只发六位号。任何拿到完整邀请链接的人都能加入，不要公开转发。
-4. 免费服务可能休眠，冷启动需等待。房间和计数在内存中，重启会丢失。所有房间共享每个运行实例每 UTC 日 200 次提问和还原上限，失败及缓存命中也计数。重启重置计数，该限制不保证费用上限。无需另建数据库。
-5. 云端仅提供网页、同源 WSS 和 /healthz。RENDER_EXTERNAL_HOSTNAME 和 PORT 由 Render 提供。更新代码后在控制台手动部署。
+新建服务时，选择仓库根目录的 [Dockerfile](../Dockerfile)，使用单个 Web Service 实例，将健康检查路径设为 `/healthz`。也可用 [render.yaml](../render.yaml) 创建 Blueprint。模板选用 Oregon 区域并关闭自动部署，后续需在控制台手动发布。
 
-## 题库与管理入口
+## 环境变量
 
-在 Environment 设置 SOUP_ADMIN_PASSWORD 和 SOUP_LIBRARY_URL 后重新部署。前者是独立的管理员密码，至少 12 位，不能与房主口令相同。后者是同区域 PostgreSQL 的 Internal Database URL。不要把这些值放进仓库或发给玩家。部署日志显示 persistent=true 后，打开 /admin 进行录入。管理登录接口返回 503 时，请检查管理员密码。详见[题库说明](library.md)。
+在 Render 的 Environment 页面填写秘密值。请勿将密钥、口令或数据库连接串放入源码、前端配置或聊天记录。
 
-本机 Docker 和云端独立运行。云端不需要 Windows、防火墙设置、Codex 登录文件或本机数据库。
+| 变量 | 用途 |
+| --- | --- |
+| `DEEPSEEK_API_KEY` | 必填，服务端使用 `deepseek-v4-flash` |
+| `SOUP_HOST_PASSWORD` | 必填，至少 12 位的随机房主口令 |
+| `SOUP_ADMIN_PASSWORD` | 管理题库时设置，至少 12 位。留空、过短或与房主口令相同时禁用管理接口 |
+| `SOUP_LIBRARY_URL` | 建议填写独立 PostgreSQL 连接地址，优先用于题库 |
+| `SOUP_DATABASE_URL` | 可选，持久化对局快照。未单独配置题库时也会用于题库 |
+| `PORT` | Render 提供，默认 10000 |
+| `RENDER_EXTERNAL_HOSTNAME` | Render 提供的主机名。服务用它校验 HTTPS 同源连接，缺省时仅监听本机回环地址 |
+
+## 发布后验证
+
+1. 用服务的 HTTPS 地址访问 `/healthz`，确认返回 200。该检查不消耗模型额度。
+2. 进入 `/admin` 确认题库已持久化，检查已有题目数量。定期[导出备份](library.md)，在数据库到期或迁移前再次备份。
+3. 创建房间，用另一个浏览器打开完整邀请链接，确认双方都能看到讨论消息。免费实例休眠后首次打开可能需要等待。
+
+## 用量和故障排查
+
+每个进程内的所有房间共享每 UTC 日 200 次提问和还原额度。受理后即使判题失败或命中缓存也会计数。进程重启会重置计数，后台题目分析另行计费。实际费用请以模型供应商账单为准。
+
+服务启动失败时检查环境变量和数据库连接。页面能打开但无法进房时，检查访问域名是否与 `RENDER_EXTERNAL_HOSTNAME` 一致，以及 `/ws` 是否成功升级到 WebSocket。判题失败时，在服务日志中按请求标识查看失败阶段、耗时和模型 HTTP 状态。

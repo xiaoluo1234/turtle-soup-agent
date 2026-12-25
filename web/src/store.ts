@@ -28,8 +28,8 @@ export type View = {
     Attempts: number;
   }[];
   Players: { ID: string; Name: string; Online: boolean }[];
-  Clues: { Question: string; Name: string }[] | null;
   Events: EventItem[];
+  Clues: { Question: string; Name: string }[] | null;
   Limit: number;
   Hints: number;
   Questions: number;
@@ -40,7 +40,6 @@ export type View = {
 };
 
 export const useGame = defineStore("game", () => {
-  const cloud = import.meta.env.VITE_PUBLIC_GAME === "true";
   const password = ref("");
   const invite = ref(
     new URLSearchParams(location.hash.slice(1)).get("invite") || "",
@@ -54,6 +53,7 @@ export const useGame = defineStore("game", () => {
   const name = ref(localStorage.getItem("soup-name") || "");
   const code = ref(location.pathname.match(/^\/room\/(\d{6})$/)?.[1] || "");
   const joining = ref(!!code.value);
+  const invitation = ref(code.value && invite.value ? location.href : "");
   let ws: WebSocket | undefined,
     retry = 0,
     timer = 0,
@@ -70,9 +70,18 @@ export const useGame = defineStore("game", () => {
       notify("先给自己取个昵称吧");
       return;
     }
-    if (joining.value && !/^\d{6}$/.test(code.value)) {
-      notify("请输入 6 位房间号");
-      return;
+    if (joining.value && !token) {
+      try {
+        const url = new URL(invitation.value.trim());
+        const match = url.pathname.match(/^\/room\/(\d{6})$/);
+        const key = new URLSearchParams(url.hash.slice(1)).get("invite");
+        if (url.origin !== location.origin || !match || !key) throw Error();
+        code.value = match[1];
+        invite.value = key;
+      } catch {
+        notify("请使用房主分享的完整邀请链接");
+        return;
+      }
     }
     clearTimeout(timer);
     status.value = "connecting";
@@ -135,6 +144,7 @@ export const useGame = defineStore("game", () => {
             code.value +
             (invite.value ? "#invite=" + invite.value : ""),
         );
+        invitation.value = location.href;
         status.value = "online";
         retry = 0;
       }
@@ -182,13 +192,13 @@ export const useGame = defineStore("game", () => {
     id.value = "";
     code.value = "";
     invite.value = "";
+    invitation.value = "";
     joining.value = false;
     retry = 0;
     history.replaceState(null, "", "/");
   }
   if (code.value && sessionStorage.getItem("soup-" + code.value)) connect(true);
   return {
-    cloud,
     password,
     invite,
     draft,
@@ -196,6 +206,7 @@ export const useGame = defineStore("game", () => {
     code,
     id,
     joining,
+    invitation,
     name,
     notice,
     status,

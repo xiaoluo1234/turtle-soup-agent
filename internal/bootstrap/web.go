@@ -4,27 +4,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
-	"net"
+	"log/slog"
 	"net/http"
 	"os"
 	"time"
-	"turtle/internal/telemetry"
 
 	"turtle/internal/adapter/http"
 	"turtle/internal/adapter/websocket"
 	"turtle/internal/agent"
 	"turtle/internal/application"
+	"turtle/internal/config"
 	"turtle/internal/domain/puzzle"
+	"turtle/internal/telemetry"
 )
 
-func webHandler(ctx context.Context, svc application.Service, access application.Access, model agent.Model, store application.LibraryStore) (http.Handler, error) {
-	bank := []puzzle.Puzzle{svc.Puzzle}
-	for _, file := range []string{"puzzles/portrait.json", "puzzles/bell.json"} {
+func webHandler(ctx context.Context, svc application.Service, c config.Config, model agent.Model, store application.LibraryStore) (http.Handler, error) {
+	var seeds []puzzle.Puzzle
+	for _, file := range []string{"puzzles/lighthouse.json", "puzzles/portrait.json", "puzzles/bell.json"} {
 		data, err := os.ReadFile(file)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
 		if err != nil {
 			return nil, err
 		}
@@ -32,37 +29,20 @@ func webHandler(ctx context.Context, svc application.Service, access application
 		if json.Unmarshal(data, &p) != nil || p.Validate() != nil {
 			return nil, puzzle.ErrInvalid
 		}
-		bank = append(bank, p)
+		seeds = append(seeds, p)
 	}
 	initCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	lib, err := application.OpenLibrary(initCtx, bank, store)
+	lib, err := application.OpenLibrary(initCtx, seeds, store)
 	if err != nil {
-		var dns *net.DNSError
-		var ne net.Error
-		log.Printf("题库初始化失败 result=%s dns=%t network=%t", telemetry.Reason(err), errors.As(err, &dns), errors.As(err, &ne))
-		return nil, errors.New("题库初始化失败，请核对数据库连接")
+		slog.Error("题库初始化失败", "result", telemetry.Reason(err))
+		return nil, errors.New("请核对题库数据库连接")
 	}
-	log.Printf("题库就绪 persistent=%t count=%d", lib.Persistent(), len(lib.Snapshot().Items))
-	game := websocket.Handler(application.NewRestrictedRooms(ctx, svc, lib, access), access.Host)
-	handler := http.NewServeMux()
-	handler.Handle("/", game)
-	password := os.Getenv("SOUP_ADMIN_PASSWORD")
-	if password == access.Password {
-		password = ""
-	}
-	httpadapter.LibraryRoutes(handler, lib, model, password)
-	// Optional listener shares rooms but never exposes /message or the bridge token.
-	if addr := os.Getenv("SOUP_WEB_LISTEN"); addr != "" && access.Host == "" {
-		lan := http.NewServeMux()
-		lan.Handle("GET /api/puzzles", handler)
-		lan.Handle("/", game)
-		srv := &http.Server{Addr: addr, Handler: lan, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
-		go func() {
-			if err := srv.ListenAndServe(); err != nil {
-				log.Println("联机监听失败", err)
-			}
-		}()
-	}
-	return handler, nil
+	slog.Info("题库就绪", "persistent", lib.Persistent(), "count", len(lib.Snapshot().Items))
+	rooms := application.NewRooms(ctx, svc, lib, application.Access{Password: c.HostPassword, DailyLimit: 200})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	httpadapter.LibraryRoutes(mux, lib, model, c.AdminPassword)
+	mux.Handle("/", websocket.Handler(rooms, c.Host))
+	return mux, nil
 }

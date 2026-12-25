@@ -9,7 +9,7 @@ import {
   FileText,
 } from "lucide-vue-next";
 import { useGame } from "../store";
-defineProps<{ notes?: string[]; admin: boolean }>();
+defineProps<{ notes?: string[] }>();
 const game = useGame();
 function randomName() {
   const words = [
@@ -93,7 +93,7 @@ function randomName() {
                 <Dices />
               </button>
             </div>
-            <template v-if="game.cloud && !game.joining"
+            <template v-if="!game.joining"
               ><label for="host-password">房主口令</label>
               <div class="field">
                 <input
@@ -105,18 +105,15 @@ function randomName() {
                   placeholder="仅房主建房需要"
                 /></div
             ></template>
-            <p v-if="game.cloud && game.joining && !game.invite">
-              请直接打开房主分享的完整邀请链接。
-            </p>
+
             <template v-if="game.joining"
-              ><label for="code">房间号</label>
+              ><label for="code">房间邀请链接</label>
               <div class="field">
                 <input
                   id="code"
-                  v-model="game.code"
-                  inputmode="numeric"
-                  maxlength="6"
-                  placeholder="输入 6 位房间号"
+                  v-model="game.invitation"
+                  autocomplete="off"
+                  placeholder="粘贴房主分享的完整邀请链接"
                 /></div
             ></template>
             <button class="primary w-full" :disabled="game.status !== 'idle'">
@@ -130,12 +127,7 @@ function randomName() {
             </button>
           </div>
         </form>
-        <a
-          v-if="admin"
-          class="admin-link"
-          href="/admin"
-          target="_blank"
-          rel="noopener"
+        <a class="admin-link" href="/admin" target="_blank" rel="noopener"
           ><FileText />题库管理</a
         >
       </div>

@@ -1,12 +1,14 @@
-// Real model smoke test. Run with node web/check.mjs from the repository root.
+// Run against a disposable web server. --live also calls DeepSeek.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
+if (!process.env.SOUP_HOST_PASSWORD)
+  throw Error("请设置测试服务的 SOUP_HOST_PASSWORD");
 const browser = await chromium.launch({
   executablePath:
     process.env.SOUP_CHROME ||
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
 });
-const base = process.env.SOUP_TEST_URL || "http://127.0.0.1:18765";
+const base = process.env.SOUP_TEST_URL || "http://127.0.0.1:10000";
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const errors = [];
 try {
@@ -27,22 +29,18 @@ try {
     });
   }
   await a.fill("#name", "乌龙茶");
-  const cloud = await a.locator("#host-password").count();
-  if (cloud) {
-    await a.fill("#host-password", "wrong");
-    await a.locator("button.primary").click();
-    await a.getByText("房主口令不正确").waitFor();
-    await a.fill(
-      "#host-password",
-      process.env.SOUP_HOST_PASSWORD || "local-check-only",
-    );
-  }
+
+  await a.fill("#host-password", "wrong");
+  await a.locator("button.primary").click();
+  await a.getByText("房主口令不正确").waitFor();
+  await a.fill("#host-password", process.env.SOUP_HOST_PASSWORD);
   await a.locator("button.primary").click();
   await a.waitForURL("**/room/*");
-  if (cloud) {
+  {
     await a.getByRole("button", { name: "邀请好友" }).click();
     const link = await a.getByLabel("房间邀请链接").inputValue();
     assert.ok(link.includes("#invite=") && link === a.url());
+    await a.getByAltText("房间邀请二维码").waitFor();
     await a.getByLabel("关闭", { exact: true }).click();
     await b.goto(link.split("#")[0]);
     await b.fill("#name", "无邀请");
@@ -50,30 +48,9 @@ try {
     await b.getByText("请使用房主分享的完整邀请链接").waitFor();
     await b.goto(base);
     console.log("PASS private host, invitation and missing-token rejection");
-  } else if (new URL(base).hostname === "127.0.0.1") {
-    const invite = a.getByRole("button", { name: "邀请好友" });
-    await invite.click();
-    const panel = a.getByRole("dialog");
-    await panel
-      .getByText(/当前仅本机可用|朋友连上同一/)
-      .first()
-      .waitFor();
-    await panel.getByLabel("关闭").click();
-    const origin = "http://192.168.1.15:18766";
-    await a.route("**/invite-info", (route) =>
-      route.fulfill({ json: { origin } }),
-    );
-    await invite.click();
-    await panel.getByAltText("房间邀请二维码").waitFor();
-    assert.equal(
-      await panel.getByLabel("房间邀请链接").inputValue(),
-      origin + new URL(a.url()).pathname,
-    );
-    await panel.getByLabel("关闭").click();
-    await a.unroute("**/invite-info");
-    console.log("PASS invitation dialog, simulated LAN link and QR");
   }
-  await b.goto(a.url());
+  await b.getByRole("button", { name: "加入房间", exact: true }).click();
+  await b.fill("#code", a.url());
   await b.fill("#name", "小绿");
   await b.locator("button.primary").click();
   await a.getByText("2 / 8 在线").waitFor();

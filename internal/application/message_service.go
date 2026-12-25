@@ -4,14 +4,15 @@ import (
 	"context"
 	"strings"
 	"time"
+	"turtle/internal/agent/intent"
 	"turtle/internal/domain/game"
 	"turtle/internal/telemetry"
 	"unicode/utf8"
 )
 
 type Message struct {
+	Kind                  intent.Kind
 	ID, Group, User, Text string
-	Mentioned             bool
 }
 
 type Result struct {
@@ -35,12 +36,10 @@ func (a Service) Handle(ctx context.Context, m Message) (result Result) {
 		result.Stage = stage
 		telemetry.Stage(ctx, "请求结束", start, result.Err, "stage", stage, "duplicate", result.Duplicate, "questions", result.Questions, "hints", result.Hints, "attempts", result.Attempts, "won", result.Won)
 	}()
-	telemetry.Log(ctx).Info("收到操作", "chars", utf8.RuneCountInString(m.Text), "mentioned", m.Mentioned)
-	if !m.Mentioned {
-		return Result{}
-	}
+	telemetry.Log(ctx).Info("收到操作", "chars", utf8.RuneCountInString(m.Text))
+
 	m.Text = strings.TrimSpace(m.Text)
-	if m.ID == "" || m.Group == "" || m.User == "" || m.Text == "" || len(m.Text) > 4096 {
+	if m.ID == "" || m.Group == "" || m.User == "" || !m.Kind.Valid(m.Text) || len(m.Text) > 4096 {
 		return Result{Err: game.ErrInvalid}
 	}
 	if err := ctx.Err(); err != nil {

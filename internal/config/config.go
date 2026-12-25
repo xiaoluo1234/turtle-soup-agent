@@ -1,36 +1,56 @@
 package config
 
 import (
-	"flag"
+	"errors"
+	"net"
+	"net/url"
 	"os"
+	"strconv"
+	"strings"
 )
 
 type Config struct {
-	Mode, Backend, File                      string
-	Base, Name, Key, CodexModel, DatabaseURL string
+	Address, Host                       string
+	HostPassword, AdminPassword, APIKey string
+	LibraryURL, DatabaseURL             string
 }
 
-func Parse() Config {
-	var c Config
-	flag.StringVar(&c.Mode, "mode", "demo", "demo | chat | wechat | serve | cloud | analyze | check")
-	flag.StringVar(&c.File, "puzzle", "puzzle.json", "题目路径")
-	flag.StringVar(&c.Backend, "backend", "", "codex、deepseek 或 api")
-	flag.Parse()
-	if c.File == "puzzle.json" {
-		if _, err := os.Stat(c.File); os.IsNotExist(err) {
-			c.File = "puzzles/lighthouse.json"
+func Load() (Config, error) {
+	c := Config{
+		Host:          strings.TrimSpace(os.Getenv("RENDER_EXTERNAL_HOSTNAME")),
+		HostPassword:  os.Getenv("SOUP_HOST_PASSWORD"),
+		AdminPassword: os.Getenv("SOUP_ADMIN_PASSWORD"),
+		APIKey:        strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
+		LibraryURL:    strings.Trim(strings.TrimSpace(os.Getenv("SOUP_LIBRARY_URL")), "'\""),
+		DatabaseURL:   os.Getenv("SOUP_DATABASE_URL"),
+	}
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "10000"
+	}
+	if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+		return Config{}, errors.New("PORT 需要是有效端口号")
+	}
+	if c.Host == "" {
+		c.Address = net.JoinHostPort("127.0.0.1", port)
+		c.Host = c.Address
+	} else {
+		c.Address = ":" + port
+	}
+	if c.APIKey == "" {
+		return Config{}, errors.New("请配置 DEEPSEEK_API_KEY")
+	}
+	if len(strings.TrimSpace(c.HostPassword)) < 12 {
+		return Config{}, errors.New("请配置至少 12 位的 SOUP_HOST_PASSWORD")
+	}
+	if c.AdminPassword == c.HostPassword {
+		c.AdminPassword = ""
+	}
+	if c.LibraryURL != "" {
+		u, err := url.Parse(c.LibraryURL)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "postgresql" && u.Scheme != "postgres") {
+			return Config{}, errors.New("SOUP_LIBRARY_URL 应为 PostgreSQL 连接地址")
 		}
 	}
-	c.Base = os.Getenv("LLM_BASE_URL")
-	if c.Backend == "" {
-		c.Backend = "codex"
-		if c.Base != "" {
-			c.Backend = "api"
-		}
-	}
-	c.Name = os.Getenv("LLM_MODEL")
-	c.Key = os.Getenv("LLM_API_KEY")
-	c.CodexModel = os.Getenv("SOUP_CODEX_MODEL")
-	c.DatabaseURL = os.Getenv("SOUP_DATABASE_URL")
-	return c
+	return c, nil
 }

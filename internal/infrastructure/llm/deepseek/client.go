@@ -1,4 +1,4 @@
-package openai
+package deepseek
 
 import (
 	"bytes"
@@ -13,26 +13,34 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"turtle/internal/telemetry"
 
 	"turtle/internal/agent"
 	"turtle/internal/domain/game"
+	"turtle/internal/telemetry"
 )
 
 type Client struct {
 	Base, Name, Key string
-	DisableThinking bool
 }
 
 func (m Client) Generate(ctx context.Context, request agent.Request) (json.RawMessage, error) {
 	u, e := url.Parse(m.Base)
-	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !(u.Scheme == "https" || u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")) || m.Name == "" {
-		return nil, errors.New("检查 LLM_BASE_URL 和 LLM_MODEL")
+	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || m.Name == "" {
+		return nil, errors.New("DeepSeek 服务配置错误")
 	}
-	data, prompt := request.Input, request.Prompt
-	payload := map[string]any{"model": m.Name, "temperature": 0, "response_format": map[string]string{"type": "json_object"}, "messages": []map[string]string{{"role": "system", "content": prompt}, {"role": "user", "content": string(data)}}}
-	if m.DisableThinking {
-		payload["thinking"] = map[string]string{"type": "disabled"}
+	local := u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")
+	if u.Scheme != "https" && !local {
+		return nil, errors.New("DeepSeek 服务配置错误")
+	}
+	payload := map[string]any{
+		"model":           m.Name,
+		"temperature":     0,
+		"response_format": map[string]string{"type": "json_object"},
+		"thinking":        map[string]string{"type": "disabled"},
+		"messages": []map[string]string{
+			{"role": "system", "content": request.Prompt},
+			{"role": "user", "content": string(request.Input)},
+		},
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -68,7 +76,7 @@ func (m Client) Generate(ctx context.Context, request agent.Request) (json.RawMe
 			cause = "timeout"
 		}
 		// Only retry before a connection is acquired. Never replay a submitted billable request.
-		retry := !connected.Load() && attempt < 3 && m.DisableThinking
+		retry := !connected.Load() && attempt < 3
 		telemetry.Log(ctx).Warn("模型网络异常", "cause", cause, "attempt", attempt, "connected", connected.Load(), "retry", retry)
 		if !retry {
 			break

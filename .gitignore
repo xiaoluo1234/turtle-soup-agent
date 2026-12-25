@@ -2,9 +2,11 @@
 !.env.example
 *.exe
 *.log
-draft*.json
 data/
 node_modules/
+web/dist/
+/soup
+/server
 *.memory-card.json
 *.memory-card.json.*
-web/dist/
+draft*.json

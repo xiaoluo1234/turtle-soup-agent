@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os/exec"
 	"time"
 	"turtle/internal/domain/game"
 )
@@ -28,7 +27,7 @@ func Request(ctx context.Context) (context.Context, string) {
 	return With(ctx, Log(ctx).With("request", id)), id
 }
 func Reason(err error) string {
-	var exit *exec.ExitError
+
 	var sql interface{ SQLState() string }
 	switch {
 	case err == nil:
@@ -39,8 +38,7 @@ func Reason(err error) string {
 		return "canceled"
 	case errors.Is(err, game.ErrInvalid):
 		return "invalid_decision"
-	case errors.As(err, &exit):
-		return fmt.Sprintf("exit_%d", exit.ExitCode())
+
 	case errors.As(err, &sql):
 		return "sql_" + sql.SQLState()
 	default:

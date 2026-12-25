@@ -1,4 +1,4 @@
-package mock
+package integration
 
 import (
 	"context"
@@ -10,17 +10,17 @@ import (
 	"turtle/internal/domain/game"
 )
 
-type Client struct{}
+type fixtureModel struct{}
 
-func (Client) Generate(_ context.Context, r agent.Request) (json.RawMessage, error) {
+func (fixtureModel) Generate(_ context.Context, r agent.Request) (json.RawMessage, error) {
 	var data struct{ Player string }
 	if err := json.Unmarshal(r.Input, &data); err != nil {
 		return nil, err
 	}
-	return json.Marshal(decide(r.Schema == prompt.SolveSchema, data.Player))
+	return json.Marshal(decide(r.Prompt == prompt.Solution, data.Player))
 }
 
-// Fixed examples only. Never use this judge for live groups.
+// Deterministic responses for the lighthouse fixture.
 func decide(solve bool, text string) game.Decision {
 	if solve {
 		ok := text == "看守人关闭灯塔导航灯，船只失去指引触礁沉没，多人死亡"

@@ -20,11 +20,11 @@ func Handler(h *application.Rooms, publicHost string) http.Handler {
 		if err != nil {
 			host = r.Host
 		}
-		allowed := strings.EqualFold(host, "localhost") || net.ParseIP(host) != nil
-		if publicHost != "" {
-			allowed = strings.EqualFold(r.Host, publicHost) && (strings.EqualFold(r.Header.Get("Origin"), "https://"+publicHost) || host == "127.0.0.1" && r.Header.Get("Origin") == "http://"+publicHost)
-		}
-		if !allowed || r.Header.Get("Origin") == "" {
+
+		origin := r.Header.Get("Origin")
+		secure := strings.EqualFold(origin, "https://"+publicHost)
+		local := host == "127.0.0.1" && origin == "http://"+publicHost
+		if !strings.EqualFold(r.Host, publicHost) || !(secure || local) {
 			http.Error(w, "origin required", 403)
 			return
 		}

@@ -2,7 +2,6 @@
 import { ref, computed, onUnmounted, watch, nextTick } from "vue";
 import {
   ArrowRight,
-  Copy,
   Lightbulb,
   Pin,
   ChevronDown,
@@ -18,7 +17,7 @@ import {
 import Picker from "./Picker.vue";
 import { useGame } from "../store";
 import { storeToRefs } from "pinia";
-import { copy } from "../copy";
+
 const game = useGame();
 const { room: r, id, draft: input } = storeToRefs(game);
 const emit = defineEmits<{ dialog: [name: string] }>();
@@ -96,9 +95,8 @@ const time = (sec: number) =>
 <template>
   <main v-if="r" class="room" :class="{ active: playing }">
     <section class="roomhead flex justify-between items-center">
-      <button class="number" @click="copy(r.Code)">
-        房间号 <b>{{ r.Code }}</b
-        ><Copy />
+      <button class="number" @click="emit('dialog', 'invite')">
+        房间号 <b>{{ r.Code }}</b>
       </button>
       <button class="smallbtn" @click="emit('dialog', 'invite')">
         <Link2 />邀请好友
@@ -244,7 +242,7 @@ const time = (sec: number) =>
                     ? "可以开始提问啦！我只回答是非问题，推理完整后请用「还原」提交答案。"
                     : r.Phase === "finished"
                       ? "真相揭晓！下面是本局记录。"
-                      : "已加入项目协作群。复制房间号或链接，邀请好友一起玩。"
+                      : "已加入项目协作群。点击「邀请好友」分享完整链接。"
                 }}
               </p>
             </div>

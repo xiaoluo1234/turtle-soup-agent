@@ -9,5 +9,5 @@ import (
 )
 
 func Question(p puzzle.Puzzle, text string, h []game.QA) (agent.Request, error) {
-	return agent.NewRequest(prompt.Question, prompt.AskSchema, memory.Input(p, text, h))
+	return agent.NewRequest(prompt.Question, memory.Input(p, text, h))
 }

@@ -9,5 +9,5 @@ import (
 
 func Solution(p puzzle.Puzzle, text string) (agent.Request, error) {
 	// Only the player's current submission counts toward the final score.
-	return agent.NewRequest(prompt.Solution, prompt.SolveSchema, memory.Input(p, text, nil))
+	return agent.NewRequest(prompt.Solution, memory.Input(p, text, nil))
 }

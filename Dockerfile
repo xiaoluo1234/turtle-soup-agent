@@ -3,7 +3,7 @@ WORKDIR /ui
 COPY web/package*.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/ ./
-RUN VITE_PUBLIC_GAME=true npm run build
+RUN npm run build
 
 FROM golang:1.25-alpine AS build
 WORKDIR /src
@@ -21,4 +21,4 @@ COPY --from=build /soup ./soup
 COPY --from=ui /ui/dist web/dist
 COPY puzzles/ puzzles/
 USER 10001:10001
-ENTRYPOINT ["/app/soup","-mode","cloud","-backend","deepseek"]
+ENTRYPOINT ["/app/soup"]

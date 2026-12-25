@@ -28,7 +28,7 @@ func TestRoomRanking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewRestrictedRooms(t.Context(), Service{Repo: memory.New(), Judge: rankingJudge{}}, lib, Access{Password: "test"})
+	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: rankingJudge{}}, lib, Access{Password: "test"})
 	connect := func(cmd Command) *Client {
 		c, err := h.Connect(cmd)
 		if err != nil {
