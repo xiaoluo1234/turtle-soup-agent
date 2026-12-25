@@ -313,6 +313,11 @@ function select(c: number) {
         </button>
         <p v-else>等待房主开始游戏</p>
       </div>
+      <div v-else-if="room.Phase === 'generating'" class="waiting" role="status">
+        <Pencil />
+        <h2>正在出题…</h2>
+        <p>第 {{ room.Round }} 局由 {{ room.Names[room.Turn] }} 作画</p>
+      </div>
       <template v-else>
         <div class="status">
           <strong>第 {{ room.Round }} 局</strong>

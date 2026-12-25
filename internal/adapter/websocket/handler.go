@@ -10,12 +10,13 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"turtle/internal/agent"
 	"turtle/internal/application"
 	"turtle/internal/arcade"
 )
 
-func Handler(h *application.Rooms, publicHost, password string) http.Handler {
-	games := arcade.New(password)
+func Handler(h *application.Rooms, publicHost, password string, model agent.Model) http.Handler {
+	games := arcade.New(password, model)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)

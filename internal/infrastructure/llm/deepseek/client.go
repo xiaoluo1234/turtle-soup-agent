@@ -34,7 +34,7 @@ func (m Client) Generate(ctx context.Context, request agent.Request) (json.RawMe
 	}
 	payload := map[string]any{
 		"model":           m.Name,
-		"temperature":     0,
+		"temperature":     request.Temperature,
 		"response_format": map[string]string{"type": "json_object"},
 		"thinking":        map[string]string{"type": "disabled"},
 		"messages": []map[string]string{

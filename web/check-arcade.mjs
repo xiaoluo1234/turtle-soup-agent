@@ -14,7 +14,7 @@ try {
   const errors = [];
   for (const p of [a, b]) {
     p.on("pageerror", (e) => errors.push(e.message));
-    p.setDefaultTimeout(5000);
+    p.setDefaultTimeout(10000);
     await p.goto(process.env.SOUP_TEST_URL || "http://127.0.0.1:10000");
   }
   async function enter(p, title, code) {

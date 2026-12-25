@@ -1,26 +1,31 @@
 package arcade
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
-	"github.com/gorilla/websocket"
 	"math/big"
-	rng "math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/gorilla/websocket"
+	"turtle/internal/agent"
 )
 
 type Hub struct {
 	mu       sync.Mutex
 	rooms    map[string]*room
 	password string
+	model    agent.Model
 }
 
-func New(password string) *Hub { return &Hub{rooms: map[string]*room{}, password: password} }
+func New(password string, model agent.Model) *Hub {
+	return &Hub{rooms: map[string]*room{}, password: password, model: model}
+}
 
 type player struct {
 	name  string
@@ -52,9 +57,9 @@ type room struct {
 	people     []*player
 	game, word string
 	strokes    int
+	recent     []string
+	cancelWord context.CancelFunc
 }
-
-var words = strings.Fields("热气球 长颈鹿 摩天轮 向日葵 冰淇淋 机器人 仙人掌 直升机 大熊猫 自行车 斑马线 红绿灯 羽毛球 蛋糕 雨伞 鲸鱼 萝卜 闹钟 火箭 帽子 汉堡 西瓜 企鹅 雪人 灯塔 香蕉 眼镜 鲨鱼 月亮 水母 吉他 蜗牛 风筝 蝴蝶 猫头鹰 蒲公英 望远镜 过山车 救护车 甜甜圈")
 
 func (r *room) log(s string) {
 	r.Log = append(r.Log, s)
@@ -63,6 +68,10 @@ func (r *room) log(s string) {
 	}
 }
 func (r *room) reset() {
+	if r.cancelWord != nil {
+		r.cancelWord()
+		r.cancelWord = nil
+	}
 	r.state = state{Code: r.Code, Phase: "wait", Lord: -1, Round: r.Round}
 	r.table = table{}
 	r.word = ""
@@ -73,16 +82,11 @@ func (r *room) reset() {
 	}
 }
 func (r *room) start() {
-	old := r.word
 	r.reset()
 	r.Round++
 	if r.game == "draw" {
-		r.Phase = "draw"
+		r.Phase = "generating"
 		r.Turn = (r.Round - 1) % len(r.people)
-		for r.word == "" || r.word == old {
-			r.word = words[rng.IntN(len(words))]
-		}
-		r.Letters = utf8.RuneCountInString(r.word)
 	} else {
 		for len(r.Names) < 3 {
 			r.Names = append(r.Names, []string{"", "电脑小蓝", "电脑小橙"}[len(r.Names)])
@@ -278,7 +282,7 @@ func (h *Hub) Serve(c *websocket.Conn, game string, write func(*websocket.Conn, 
 			return
 		}
 		h.mu.Lock()
-		if err := r.act(p, a); err != "" {
+		if err := h.handle(r, p, a); err != "" {
 			p.send(map[string]string{"Error": err})
 		}
 		h.mu.Unlock()

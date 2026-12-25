@@ -6,8 +6,9 @@ import (
 )
 
 type Request struct {
-	Prompt string
-	Input  json.RawMessage
+	Temperature float64
+	Prompt      string
+	Input       json.RawMessage
 }
 
 type Model interface {
