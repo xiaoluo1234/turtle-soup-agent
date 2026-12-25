@@ -23,7 +23,8 @@ import {
   MessagesSquare,
 } from "lucide-vue-next";
 import Arcade from "./views/Arcade.vue";
-import { Pencil, Spade } from "lucide-vue-next";
+import Wolf from "./views/Wolf.vue";
+import { Pencil, Spade, Moon } from "lucide-vue-next";
 import { useGame } from "./store";
 const game = useGame();
 const emit = defineEmits<{ dialog: [name: string]; cover: [value: boolean] }>();
@@ -106,7 +107,15 @@ const chats = [
     time: "",
     lines: ["策略助手：斗地主 · 点击进入"],
   },
+  {
+    title: "夜间值班群",
+    icon: Moon,
+    color: "#5654ac",
+    time: "",
+    lines: ["值班助手：狼人杀 · 七人联机"],
+  },
 ];
+const wolfIndex = chats.findIndex((c) => c.icon === Moon);
 const nav = [
   { label: "消息", icon: MessageCircle, id: 0 },
   { label: "日历", icon: CalendarDays, id: 3 },
@@ -115,7 +124,7 @@ const nav = [
   { label: "公告", icon: LayoutGrid, id: 4 },
   { label: "研发群", icon: Users, id: 6 },
 ];
-const active = ref(0),
+const active = ref(location.hash.startsWith("#wolf=") ? wolfIndex : 0),
   section = ref(0),
   drawer = ref(false),
   query = ref("");
@@ -128,7 +137,7 @@ const threads = computed(() =>
       [c.title, ...c.lines].some((s) => s.includes(query.value.trim())),
     ),
 );
-let previous = 0;
+let previous = active.value;
 function open(i: number, tab = 0) {
   if (!chats[i].time) previous = i;
   active.value = i;
@@ -151,7 +160,10 @@ function key(e: KeyboardEvent) {
     emit("dialog", "");
   }
 }
-onMounted(() => window.addEventListener("keydown", key));
+onMounted(() => {
+  window.addEventListener("keydown", key);
+  if (active.value === wolfIndex) emit("cover", true);
+});
 onUnmounted(() => window.removeEventListener("keydown", key));
 watch(
   () => game.room?.Code,
@@ -258,6 +270,7 @@ async function save() {
           :key="active"
           :game="active === 8 ? 'draw' : 'cards'"
       /></KeepAlive>
+      <KeepAlive><Wolf v-if="active === wolfIndex" /></KeepAlive>
       <template v-if="chat.time">
         <div class="feed" :key="active">
           <div class="date">{{ chat.time }}</div>

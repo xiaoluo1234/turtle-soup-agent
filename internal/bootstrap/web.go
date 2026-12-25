@@ -51,11 +51,13 @@ func webHandler(ctx context.Context, svc application.Service, access application
 	if password == access.Password {
 		password = ""
 	}
+	httpadapter.WolfRoutes(handler, access.Password)
 	httpadapter.LibraryRoutes(handler, lib, model, password)
 	// Optional listener shares rooms but never exposes /message or the bridge token.
 	if addr := os.Getenv("SOUP_WEB_LISTEN"); addr != "" && access.Host == "" {
 		lan := http.NewServeMux()
 		lan.Handle("GET /api/puzzles", handler)
+		lan.Handle("POST /api/wolf", handler)
 		lan.Handle("/", game)
 		srv := &http.Server{Addr: addr, Handler: lan, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 15 * time.Second}
 		go func() {
