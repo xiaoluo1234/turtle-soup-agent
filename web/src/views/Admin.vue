@@ -81,7 +81,7 @@ const dirty = computed(
     original.value !== JSON.stringify([edit.value, order.value]),
 );
 window.addEventListener("beforeunload", (e) => {
-  if (dirty.value) {
+  if (dirty.value || processing.value) {
     e.preventDefault();
     e.returnValue = "";
   }
@@ -233,7 +233,76 @@ async function file(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0];
   if (f) raw.value = await f.text();
 }
-function batch() {
+const processing = ref(false);
+const stopRequested = ref(false);
+const results = ref<{ id: string; title: string; error: string }[]>([]);
+const drafts = computed(() => filtered.value.filter((e) => !e.Published));
+const pending = computed(() => {
+  const ids = new Set(results.value.filter((r) => r.error).map((r) => r.id));
+  return items.value.filter((e) => !e.Published && ids.has(e.ID));
+});
+
+function authorizeBatch(count: number, skipped = 0) {
+  return confirm(
+    (skipped ? `将跳过 ${skipped} 道同名题。\n` : "") +
+      `确认批量审核通过 ${count} 道题？将逐题调用 AI 重新生成关键点、提示和分值，产生模型费用。通过校验后直接发布，失败的保留为草稿。`,
+  );
+}
+
+// The analysis endpoint only accepts one request at a time. Persist each
+// success before advancing so closing the page leaves recoverable drafts.
+async function processDrafts(entries: Entry[]) {
+  processing.value = true;
+  stopRequested.value = false;
+  results.value = entries.map((e) => ({
+    id: e.ID,
+    title: e.Title,
+    error: "待处理",
+  }));
+  let publishedCount = 0;
+  try {
+    for (const [index, entry] of entries.entries()) {
+      if (stopRequested.value) break;
+      const row = results.value[index];
+      const label = `${index + 1}/${entries.length} · 《${entry.Title}》`;
+      let submitting = false;
+      try {
+        busy.value = "AI 分析关键点 " + label;
+        row.error = "分析中";
+        const analyzed = await api<Entry>("analyze", entry);
+        busy.value = "提交审核并发布 " + label;
+        submitting = true;
+        row.error = "提交中";
+        const version = catalog.value!.Version;
+        await apply({ Items: [{ ...analyzed, ID: entry.ID, Published: true }] });
+        row.error = "";
+        publishedCount++;
+        if (catalog.value!.Version !== version + 1) break;
+      } catch (e) {
+        row.error = e instanceof Error ? e.message : "操作失败";
+        // A failed write may have reached the server. Check the version
+        // before paying for any further analysis.
+        if (submitting) {
+          const latest = await api<Catalog>("puzzles");
+          if (latest.Version !== catalog.value!.Version) {
+            catalog.value = latest;
+            break;
+          }
+        }
+      }
+    }
+    failed.value = publishedCount !== entries.length;
+    message.value = `本批共 ${entries.length} 题，已发布 ${publishedCount} 题。` +
+      (failed.value ? "请核对未完成的题目。" : "");
+  } finally {
+    processing.value = false;
+  }
+}
+function publishDrafts(entries: Entry[]) {
+  if (!busy.value && entries.length && authorizeBatch(entries.length))
+    run("准备分析", () => processDrafts(entries));
+}
+function batch(publish: boolean) {
   run("导入草稿", async () => {
     let rows;
     try {
@@ -243,33 +312,44 @@ function batch() {
     }
     if (!Array.isArray(rows) || !rows.length)
       throw Error("请提供非空 JSON 数组");
-    const entries: Entry[] = rows.map((r) => ({
-      ...blank(),
-      ...r,
-      ID: "",
-      Published: false,
-    }));
-    const fresh = entries.filter(
-      (e) => !items.value.some((i) => i.Title === e.Title?.trim()),
-    );
-    const skipped = entries.length - fresh.length;
+    const existing = new Set(items.value.map((e) => e.Title.toLowerCase()));
+    const knownIDs = new Set(items.value.map((e) => e.ID));
+    const fresh: Entry[] = [];
+    for (const [index, r] of rows.entries()) {
+      if (typeof r?.Title !== "string" || !r.Title.trim())
+        throw Error(`第 ${index + 1} 题缺少标题 Title`);
+      if (existing.has(r.Title.trim().toLowerCase())) continue;
+      // Go decodes JSON keys case-insensitively. Never import IDs or status.
+      const entry = blank();
+      for (const key of Object.keys(entry)) {
+        if (key !== "ID" && key !== "Published" && Object.hasOwn(r, key))
+          Object.assign(entry, { [key]: r[key] });
+      }
+      fresh.push(entry);
+    }
+    const skipped = rows.length - fresh.length;
     if (!fresh.length) throw Error("题目已存在，未覆盖任何内容");
-    if (
-      skipped &&
-      !confirm("有 " + skipped + " 道题与现有题目重名，将跳过。继续？")
-    )
+    if (publish) {
+      if (!authorizeBatch(fresh.length, skipped)) return;
+    } else if (skipped && !confirm(`将跳过 ${skipped} 道同名题。继续？`))
       return;
+    const version = catalog.value!.Version;
     await apply({ Items: fresh });
     raw.value = "";
     importing.value = false;
+    results.value = [];
     query.value = category.value = difficulty.value = "";
-    state.value = "草稿";
-    message.value =
-      "已导入 " +
-      fresh.length +
-      " 道草稿，跳过 " +
-      skipped +
-      " 道。请逐题审核发布。";
+    state.value = publish ? "" : "草稿";
+    if (publish) {
+      if (catalog.value!.Version !== version + 1)
+        throw Error("导入后题库发生变更，请核对草稿后再批量发布");
+      const added = items.value.filter((e) => !knownIDs.has(e.ID));
+      if (added.length !== fresh.length || added.some((e) => e.Published))
+        throw Error("请核对导入的草稿后再批量发布");
+      await processDrafts(added);
+    } else {
+      message.value = `已导入 ${fresh.length} 道草稿，跳过 ${skipped} 道。`;
+    }
   });
 }
 </script>
@@ -464,14 +544,19 @@ function batch() {
           <h2>批量导入</h2>
           <p>
             支持 JSON
-            数组或题库备份。导入后统一为草稿，不会自动调用模型或覆盖同名题目。
+            数组或题库备份。同名题目会跳过。仅导入草稿不收费。选择一键发布会先保存草稿，再由 AI 逐题生成关键点、提示和分值，校验通过后自动发布。请保持页面打开。
           </p>
           <input type="file" accept=".json" @change="file" /><textarea
             rows="12"
             v-model="raw"
             placeholder="选择文件或粘贴 JSON 数组"
           ></textarea>
-          <button class="primary" @click="batch">导入草稿</button>
+          <div class="actions">
+            <button @click="batch(false)">仅导入草稿</button>
+            <button class="primary" @click="batch(true)">
+              <Sparkles />一键导入、AI 分析并审核发布
+            </button>
+          </div>
         </section>
         <section v-else>
           <div class="bar">
@@ -481,6 +566,7 @@ function batch() {
                 password = '';
                 catalog = undefined;
                 message = '';
+                results = [];
                 raw = '';
               "
             >
@@ -526,6 +612,25 @@ function batch() {
             </p>
             <button @click="load">刷新</button>
           </div>
+          <div v-if="state === '草稿' && drafts.length" class="actions">
+            <button class="primary" @click="publishDrafts(drafts)">
+              <Sparkles />AI 分析并审核发布当前筛选的 {{ drafts.length }} 道草稿
+            </button>
+          </div>
+          <div v-if="results.length" class="panel block mb-4">
+            <div class="bar">
+              <b>本批已发布 {{ results.filter(r => !r.error).length }} / {{ results.length }}</b>
+              <button v-if="pending.length && !processing" class="add" @click="publishDrafts(pending)">
+                重试未完成的 {{ pending.length }} 道草稿
+              </button>
+              <button v-if="!processing" @click="results = []">收起结果</button>
+            </div>
+            <div class="max-h-48 overflow-auto">
+              <p v-for="r in results" :key="r.id" :class="{ bad: r.error && !processing }">
+                《{{ r.title }}》{{ r.error || "审核通过，已发布" }}
+              </p>
+            </div>
+          </div>
           <div class="panel list">
             <div v-for="i in filtered" :key="i.ID" class="entry">
               <div>
@@ -556,7 +661,9 @@ function batch() {
       role="status"
     >
       {{ busy || message
-      }}<button v-if="!busy" @click="message = ''">关闭</button>
+      }}<button v-if="processing" :disabled="stopRequested" @click="stopRequested = true">
+        {{ stopRequested ? "正在停止" : "本题完成后停止" }}
+      </button><button v-if="!busy" @click="message = ''">关闭</button>
     </div>
   </main>
 </template>
