@@ -46,7 +46,7 @@ func TestDrawWord(t *testing.T) {
 func TestDrawResetCancelsGeneration(t *testing.T) {
 	started := make(chan struct{})
 	stopped := make(chan struct{})
-	h := New("", wordModel(func(ctx context.Context, _ agent.Request) (json.RawMessage, error) {
+	h := New(wordModel(func(ctx context.Context, _ agent.Request) (json.RawMessage, error) {
 		close(started)
 		<-ctx.Done()
 		close(stopped)
@@ -81,7 +81,7 @@ func TestRoomNeverReusesSkippedWords(t *testing.T) {
 	// The model repeats its first answer until every fallback is exhausted.
 	calls := 0
 	total := len(drawLevels[0].fallback) + 1
-	h := New("", wordModel(func(_ context.Context, req agent.Request) (json.RawMessage, error) {
+	h := New(wordModel(func(_ context.Context, req agent.Request) (json.RawMessage, error) {
 		calls++
 		var input struct{ Recent []string }
 		if json.Unmarshal(req.Input, &input) != nil || len(input.Recent) > 10 {

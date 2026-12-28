@@ -10,15 +10,14 @@ import (
 )
 
 type Config struct {
-	Address, Host                       string
-	HostPassword, AdminPassword, APIKey string
-	LibraryURL, DatabaseURL             string
+	Address, Host           string
+	AdminPassword, APIKey   string
+	LibraryURL, DatabaseURL string
 }
 
 func Load() (Config, error) {
 	c := Config{
 		Host:          strings.TrimSpace(os.Getenv("RENDER_EXTERNAL_HOSTNAME")),
-		HostPassword:  os.Getenv("SOUP_HOST_PASSWORD"),
 		AdminPassword: os.Getenv("SOUP_ADMIN_PASSWORD"),
 		APIKey:        strings.TrimSpace(os.Getenv("DEEPSEEK_API_KEY")),
 		LibraryURL:    strings.Trim(strings.TrimSpace(os.Getenv("SOUP_LIBRARY_URL")), "'\""),
@@ -39,12 +38,6 @@ func Load() (Config, error) {
 	}
 	if c.APIKey == "" {
 		return Config{}, errors.New("请配置 DEEPSEEK_API_KEY")
-	}
-	if len(strings.TrimSpace(c.HostPassword)) < 12 {
-		return Config{}, errors.New("请配置至少 12 位的 SOUP_HOST_PASSWORD")
-	}
-	if c.AdminPassword == c.HostPassword {
-		c.AdminPassword = ""
 	}
 	if c.LibraryURL != "" {
 		u, err := url.Parse(c.LibraryURL)

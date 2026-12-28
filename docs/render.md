@@ -13,8 +13,7 @@
 | 变量 | 用途 |
 | --- | --- |
 | `DEEPSEEK_API_KEY` | 必填，服务端使用 `deepseek-v4-flash` |
-| `SOUP_HOST_PASSWORD` | 必填，至少 12 位的随机房主口令 |
-| `SOUP_ADMIN_PASSWORD` | 管理题库时设置，至少 12 位。留空、过短或与房主口令相同时禁用管理接口 |
+| `SOUP_ADMIN_PASSWORD` | 管理题库时设置，至少 12 位。留空或过短时禁用管理接口 |
 | `SOUP_LIBRARY_URL` | 建议填写独立 PostgreSQL 连接地址，优先用于题库 |
 | `SOUP_DATABASE_URL` | 可选，持久化对局快照。未单独配置题库时也会用于题库 |
 | `PORT` | Render 提供，默认 10000 |

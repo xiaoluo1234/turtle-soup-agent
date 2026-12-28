@@ -93,19 +93,6 @@ function randomName() {
                 <Dices />
               </button>
             </div>
-            <template v-if="!game.joining"
-              ><label for="host-password">房主口令</label>
-              <div class="field">
-                <input
-                  type="password"
-                  id="host-password"
-                  v-model="game.password"
-                  required
-                  autocomplete="current-password"
-                  placeholder="仅房主建房需要"
-                /></div
-            ></template>
-
             <template v-if="game.joining"
               ><label for="code">房间邀请链接</label>
               <div class="field">

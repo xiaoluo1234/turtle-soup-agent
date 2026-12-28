@@ -28,7 +28,7 @@ func TestRoomRanking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: rankingJudge{}}, lib, Access{Password: "test"})
+	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: rankingJudge{}}, lib, Access{})
 	connect := func(cmd Command) *Client {
 		c, err := h.Connect(cmd)
 		if err != nil {
@@ -36,7 +36,7 @@ func TestRoomRanking(t *testing.T) {
 		}
 		return c
 	}
-	a := connect(Command{Kind: "create", Name: "甲", Password: "test"})
+	a := connect(Command{Kind: "create", Name: "甲"})
 	b := connect(Command{Kind: "join", Name: "乙", Code: a.table.Code, Invite: a.table.invite})
 	wait := func(c *Client, phase string, round, questions int) room.View {
 		t.Helper()

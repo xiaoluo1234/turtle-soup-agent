@@ -27,7 +27,7 @@ func (a Service) play(ctx context.Context, s *game.Session, m Message) (reply st
 		return reply, false, err
 	}
 	if !s.Join(m.User) {
-		return "请等待房主开局。", false, nil
+		return "请先选题开局。", false, nil
 	}
 	switch kind {
 	case intent.Hint:

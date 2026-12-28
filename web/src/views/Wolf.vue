@@ -26,7 +26,6 @@ const invited = new URLSearchParams(location.hash.slice(1)).get("wolf");
 const code = ref(invited || sessionStorage.getItem("wolf-last") || "");
 const joining = ref(!!invited);
 const name = ref(""),
-  password = ref(""),
   draft = ref(""),
   notice = ref(""),
   offline = ref(false);
@@ -84,7 +83,6 @@ async function send(kind: string, target = 0) {
         token,
         code: code.value.trim().toUpperCase(),
         name: name.value,
-        password: kind === "create" ? password.value : undefined,
         turn: state.value?.Turn,
         target,
         text: kind === "chat" ? draft.value : undefined,
@@ -106,7 +104,6 @@ async function send(kind: string, target = 0) {
     if (!token) {
       code.value = data.Code;
       token = data.Token;
-      password.value = "";
       sessionStorage.setItem("wolf-" + code.value, token);
       sessionStorage.setItem("wolf-last", code.value);
     }
@@ -186,14 +183,6 @@ function leave() {
           v-model.trim="code"
           maxlength="10"
           placeholder="输入 10 位房间码"
-      /></label>
-      <label v-else
-        >房主密码<input
-          required
-          type="password"
-          autocomplete="current-password"
-          v-model="password"
-          placeholder="与海龟汤房主密码相同"
       /></label>
       <button class="go" :disabled="busy">
         <Users />{{ joining ? "加入房间" : "创建房间" }}

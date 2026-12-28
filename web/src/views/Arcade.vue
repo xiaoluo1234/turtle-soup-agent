@@ -41,7 +41,6 @@ type Stroke = { Color: number; Width: number; Points: number[][] };
 const room = shallowRef<State>();
 const name = ref(store.name),
   code = ref(""),
-  password = ref(""),
   joining = ref(false),
   busy = ref(false),
   notice = ref(""),
@@ -67,7 +66,6 @@ function connect() {
     send(joining.value ? "join" : "create", {
       name: name.value,
       code: code.value,
-      password: joining.value ? "" : password.value,
     });
   ws.onmessage = (e) => {
     if (socket !== ws) return;
@@ -90,7 +88,6 @@ function connect() {
     }
     room.value = data;
     busy.value = false;
-    password.value = "";
     notice.value = "";
     selected.value = [];
   };
@@ -243,9 +240,6 @@ function select(c: number) {
               v-model.trim="code"
               placeholder="输入好友分享的房间码"
               required
-          /></label>
-          <label v-else
-            >房主口令<input type="password" v-model="password" required
           /></label>
           <button class="primary w-full" :disabled="busy">
             {{ busy ? "连接中…" : joining ? "加入房间" : "创建房间" }}

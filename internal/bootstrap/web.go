@@ -39,11 +39,11 @@ func webHandler(ctx context.Context, svc application.Service, c config.Config, m
 		return nil, errors.New("请核对题库数据库连接")
 	}
 	slog.Info("题库就绪", "persistent", lib.Persistent(), "count", len(lib.Snapshot().Items))
-	rooms := application.NewRooms(ctx, svc, lib, application.Access{Password: c.HostPassword, DailyLimit: 200})
+	rooms := application.NewRooms(ctx, svc, lib, application.Access{DailyLimit: 200})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	httpadapter.WolfRoutes(mux, c.HostPassword)
+	httpadapter.WolfRoutes(mux)
 	httpadapter.LibraryRoutes(mux, lib, model, c.AdminPassword)
-	mux.Handle("/", websocket.Handler(rooms, c.Host, c.HostPassword, model))
+	mux.Handle("/", websocket.Handler(rooms, c.Host, model))
 	return mux, nil
 }

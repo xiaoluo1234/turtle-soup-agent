@@ -32,6 +32,7 @@ type RankedPlayer struct {
 	Name string
 }
 type View struct {
+	Recommendations                                 map[string]string
 	Ranking                                         []RankedPlayer `json:",omitempty"`
 	Clues                                           []Clue
 	Code, Host, Phase, Title, Surface, Busy, Winner string
@@ -83,6 +84,7 @@ func (r *Room) SetOnline(id string, on bool) {
 	}
 }
 func (r *Room) Leave(id string) {
+	delete(r.Recommendations, id)
 	for i, p := range r.Players {
 		if p.ID == id {
 			r.Players = append(r.Players[:i], r.Players[i+1:]...)
@@ -138,9 +140,37 @@ func (r *Room) record(e Event) Event {
 	}
 	return e
 }
+func (r *Room) canSelect(id string) bool {
+	if r.Busy != "" || (r.Phase != "waiting" && r.Phase != "finished") {
+		return false
+	}
+	for _, p := range r.Players {
+		if p.ID == id && p.Online {
+			return true
+		}
+	}
+	return false
+}
+
+// Recommend keeps one choice per seat until the next round. An empty ID withdraws it.
+func (r *Room) Recommend(id, puzzleID string) error {
+	if !r.canSelect(id) {
+		return errors.New("仅在线成员可在等待或结算时推荐")
+	}
+	if puzzleID == "" {
+		delete(r.Recommendations, id)
+		return nil
+	}
+	if r.Recommendations == nil {
+		r.Recommendations = make(map[string]string)
+	}
+	r.Recommendations[id] = puzzleID
+	return nil
+}
+
 func (r *Room) Begin(id, title, surface string, limit int) error {
-	if id != r.Host || r.Phase == "playing" || r.Busy != "" {
-		return errors.New("仅房主可在等待或结算时开局")
+	if !r.canSelect(id) {
+		return errors.New("仅在线成员可在等待或结算时开局")
 	}
 	r.lastQuestionNo = 0
 	r.Group = "web:" + rand.Text()

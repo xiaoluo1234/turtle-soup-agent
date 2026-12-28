@@ -2,7 +2,6 @@ package httpadapter
 
 import (
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -19,15 +18,15 @@ type wolfRoom struct {
 	seen     map[int]time.Time
 }
 type wolfRequest struct {
-	Kind, Code, Name, Token, Password, Text string
-	Turn, Target                            int
+	Kind, Code, Name, Token, Text string
+	Turn, Target                  int
 }
 type wolfReply struct {
 	Code, Token string
 	State       wolf.View
 }
 
-func WolfRoutes(mux *http.ServeMux, password string) {
+func WolfRoutes(mux *http.ServeMux) {
 	var mu sync.Mutex
 	rooms := map[string]*wolfRoom{}
 	mux.HandleFunc("POST /api/wolf", func(w http.ResponseWriter, r *http.Request) {
@@ -53,10 +52,6 @@ func WolfRoutes(mux *http.ServeMux, password string) {
 			}
 		}
 		if c.Kind == "create" {
-			if password == "" || subtle.ConstantTimeCompare([]byte(c.Password), []byte(password)) != 1 {
-				http.Error(w, "房主密码错误", 403)
-				return
-			}
 			for k, v := range rooms {
 				if now.Sub(v.touched) > 2*time.Hour {
 					delete(rooms, k)

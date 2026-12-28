@@ -15,8 +15,8 @@ import (
 	"turtle/internal/arcade"
 )
 
-func Handler(h *application.Rooms, publicHost, password string, model agent.Model) http.Handler {
-	games := arcade.New(password, model)
+func Handler(h *application.Rooms, publicHost string, model agent.Model) http.Handler {
+	games := arcade.New(model)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /ws", func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.Host)

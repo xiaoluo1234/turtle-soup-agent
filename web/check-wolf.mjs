@@ -18,9 +18,6 @@ try {
   await a.goto(base);
   await a.locator(".thread").filter({ hasText: "夜间值班群" }).click();
   await a.getByPlaceholder("输入昵称").fill("小林");
-  await a
-    .locator(".wolves input[type=password]")
-    .fill(process.env.SOUP_HOST_PASSWORD);
   await a.locator(".wolves .go").click();
   const code = (await a.locator(".wolves .bar b").innerText())
     .split(" ")

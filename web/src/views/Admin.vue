@@ -185,7 +185,7 @@ function save(publish: boolean) {
     const saved = items.value.find((i) => i.Title === item.Title.trim())!;
     open(saved);
     message.value = publish
-      ? "发布成功，房主刷新题库即可选用。"
+      ? "发布成功，玩家刷新题库即可选用。"
       : "草稿已保存。";
   });
 }

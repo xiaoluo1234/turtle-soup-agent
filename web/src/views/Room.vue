@@ -24,14 +24,17 @@ const emit = defineEmits<{ dialog: [name: string] }>();
 const collapsed = ref(false);
 const cluesOpen = ref(true);
 const clues = computed(() => [...(r.value?.Clues ?? [])].reverse());
-watch(() => r.value?.Round, () => { cluesOpen.value = true; });
+
 const mode = ref("ask"),
   feed = ref<HTMLElement>(),
   clock = ref(Date.now());
 const tick = setInterval(() => (clock.value = Date.now()), 1000);
 onUnmounted(() => clearInterval(tick));
 const selection = ref<Record<string, string | boolean>>({});
-const host = computed(() => r.value?.Host === id.value);
+watch(() => r.value?.Round, () => {
+  cluesOpen.value = true;
+  selection.value = {};
+});
 const online = computed(() => r.value?.Players.filter((p) => p.Online).length);
 const playing = computed(() => r.value?.Phase === "playing");
 const busy = computed(() => !!r.value?.Busy);
@@ -129,16 +132,9 @@ const time = (sec: number) =>
         </section>
         <div v-if="r.Phase === 'waiting'" class="panel ready">
           <h2>等待开局</h2>
-          <p>
-            {{
-              host
-                ? "可以独自挑战，也可以邀请好友。"
-                : "等房主开始游戏，先来聊聊天吧。"
-            }}
-          </p>
-          <Picker v-if="host" v-model="selection" />
+          <p>每人可推荐一道题，任何人都能选题开局。</p>
+          <Picker v-model="selection" />
           <button
-            v-if="host"
             class="primary w-full"
             @click="game.send('start', '', selection)"
           >
@@ -175,11 +171,9 @@ const time = (sec: number) =>
             <Lightbulb />{{ r.Hints >= r.Limit ? "提示已用完" : "获取提示" }}
           </button>
           <div v-else class="finish">
-            <Trophy />{{ r.Winner }} 成功还原！<Picker
-              v-if="host"
-              v-model="selection"
-            /><button
-              v-if="host"
+            <Trophy />{{ r.Winner }} 成功还原！
+            <Picker v-model="selection" />
+            <button
               class="primary w-full"
               @click="game.send('start', '', selection)"
             >

@@ -65,7 +65,7 @@ func TestGroups(t *testing.T) {
 	send(t, a, "A", "1", intent.Start, "", "消失")
 	send(t, a, "A", "2", intent.Ask, "他是灯塔看守人吗", "是。")
 	send(t, a, "A", "2", intent.Ask, "他是故意杀人吗", "否。")
-	send(t, a, "B", "3", intent.Hint, "", "请等待")
+	send(t, a, "B", "3", intent.Hint, "", "请先选题开局")
 	send(t, a, "A", "1", intent.Hint, "", "这束光")
 	send(t, a, "A", "1", intent.Hint, "", "海上")
 	send(t, a, "A", "1", intent.Hint, "", "建筑")
@@ -75,7 +75,7 @@ func TestGroups(t *testing.T) {
 		t.Fatal("expected two players")
 	}
 	send(t, a, "A", "2", intent.Solve, "看守人关闭灯塔导航灯，船只失去指引触礁沉没，多人死亡", "通关")
-	send(t, a, "A", "2", intent.Hint, "", "请等待")
+	send(t, a, "A", "2", intent.Hint, "", "请先选题开局")
 }
 
 func TestModel(t *testing.T) {

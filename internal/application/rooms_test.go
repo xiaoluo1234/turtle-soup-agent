@@ -31,11 +31,8 @@ func latest(t *testing.T, c *Client) room.View {
 func TestWebRoom(t *testing.T) {
 	p := puzzle.Puzzle{Title: "标题", Surface: "谜面", Solution: "SECRET", Facts: []puzzle.Fact{{Text: "SECRET", Weight: 100, Hint: "提示"}}, HintLimit: 1, HintOrder: []int{1}, Pass: 80}
 	lib, _ := OpenLibrary(t.Context(), []puzzle.Puzzle{p}, nil)
-	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: &countingJudge{}}, lib, Access{Password: "host-pass"})
-	if _, err := h.Connect(Command{Kind: "create", Name: "甲"}); err == nil {
-		t.Fatal("missing password accepted")
-	}
-	a, err := h.Connect(Command{Kind: "create", Name: "甲", Password: "host-pass"})
+	h := NewRooms(t.Context(), Service{Repo: memory.New(), Judge: &countingJudge{}}, lib, Access{})
+	a, err := h.Connect(Command{Kind: "create", Name: "甲"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +47,19 @@ func TestWebRoom(t *testing.T) {
 	if _, err = h.Connect(Command{Kind: "join", Code: code, Token: a.id}); err == nil {
 		t.Fatal("id accepted as token")
 	}
-	h.Act(a, Command{Kind: "start"})
+	id := lib.Published()[0].ID
+	h.Act(b, Command{Kind: "recommend", PuzzleID: "unknown"})
+	if len(a.table.Recommendations) != 0 {
+		t.Fatal("accepted unknown puzzle")
+	}
+	b.last = time.Time{}
+	h.Act(b, Command{Kind: "recommend", PuzzleID: id})
+	if a.table.Recommendations[b.id] != id {
+		t.Fatal("missing guest recommendation")
+	}
+	b.last = time.Time{}
+	h.Act(b, Command{Kind: "start", PuzzleID: id})
+	b.last = time.Time{}
 	if latest(t, b).Surface != "谜面" || latest(t, a).Surface != "谜面" {
 		t.Fatal("start")
 	}

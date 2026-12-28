@@ -3,10 +3,8 @@ package arcade
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/json"
 	"fmt"
-	"math/big"
 	"slices"
 	"strings"
 	"sync"
@@ -18,14 +16,13 @@ import (
 )
 
 type Hub struct {
-	mu       sync.Mutex
-	rooms    map[string]*room
-	password string
-	model    agent.Model
+	mu    sync.Mutex
+	rooms map[string]*room
+	model agent.Model
 }
 
-func New(password string, model agent.Model) *Hub {
-	return &Hub{rooms: map[string]*room{}, password: password, model: model}
+func New(model agent.Model) *Hub {
+	return &Hub{rooms: map[string]*room{}, model: model}
 }
 
 type player struct {
@@ -39,10 +36,10 @@ type stroke struct {
 	Points       [][2]int
 }
 type action struct {
-	Kind, Name, Code, Password, Text, Difficulty string
-	Bid                                          int
-	Cards                                        []int
-	Stroke                                       stroke
+	Kind, Name, Code, Text, Difficulty string
+	Bid                                int
+	Cards                              []int
+	Stroke                             stroke
 }
 type state struct {
 	Levels                         []drawLevel `json:",omitempty"`
@@ -220,21 +217,9 @@ func (h *Hub) join(game string, p *player, a action) (*room, string) {
 		if len(h.rooms) >= 64 {
 			return nil, "房间已满"
 		}
-		if h.password != "" && subtle.ConstantTimeCompare([]byte(a.Password), []byte(h.password)) != 1 {
-			return nil, "房主口令不正确"
-		}
 		code := rand.Text()
-		if h.password == "" {
-			for {
-				n, err := rand.Int(rand.Reader, big.NewInt(900000))
-				if err != nil {
-					return nil, "建房失败"
-				}
-				code = big.NewInt(n.Int64() + 100000).String()
-				if h.rooms[code] == nil {
-					break
-				}
-			}
+		for h.rooms[code] != nil {
+			code = rand.Text()
 		}
 		r = &room{game: game}
 		r.Code = code

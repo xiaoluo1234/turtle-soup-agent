@@ -44,10 +44,10 @@ func TestSeatsAndRounds(t *testing.T) {
 	if _, err := r.Join(" 乙 "); err == nil {
 		t.Fatal("duplicate")
 	}
-	if r.Begin(guest, "x", "y", 3) == nil {
-		t.Fatal("guest started")
+	if r.Begin("unknown", "x", "y", 3) == nil {
+		t.Fatal("unknown player started")
 	}
-	if err := r.Begin(host, "x", "y", 3); err != nil {
+	if err := r.Begin(guest, "x", "y", 3); err != nil {
 		t.Fatal(err)
 	}
 	if r.Begin(host, "x", "y", 3) == nil {
@@ -78,5 +78,40 @@ func TestSeatsAndRounds(t *testing.T) {
 	b, _ := json.Marshal(r.View)
 	if strings.Contains(string(b), r.Group) {
 		t.Fatal("private key in snapshot")
+	}
+}
+
+func TestSharedSelection(t *testing.T) {
+	r := New("123456")
+	host, _ := r.Join("甲")
+	guest, _ := r.Join("乙")
+	if r.Recommend("unknown", "a") == nil {
+		t.Fatal("outsider recommended a puzzle")
+	}
+	r.Recommend(guest, "a")
+	r.Recommend(guest, "b")
+	if len(r.Recommendations) != 1 || r.Recommendations[guest] != "b" {
+		t.Fatal("recommendation should be replaced")
+	}
+	r.Recommend(guest, "")
+	if len(r.Recommendations) != 0 {
+		t.Fatal("withdraw failed")
+	}
+	r.Recommend(host, "a")
+	if err := r.Begin(guest, "title", "surface", 1); err != nil || len(r.Recommendations) != 0 {
+		t.Fatal("guest start should clear recommendations", err)
+	}
+	if r.Recommend(host, "a") == nil || r.Begin(host, "other", "surface", 1) == nil {
+		t.Fatal("active round must not be interrupted")
+	}
+	r.Phase = "finished"
+	if r.Recommend(guest, "c") != nil || r.Begin(guest, "next", "surface", 1) != nil {
+		t.Fatal("guest replay failed")
+	}
+	r.Phase = "finished"
+	r.Recommend(guest, "c")
+	r.Leave(guest)
+	if len(r.Recommendations) != 0 {
+		t.Fatal("departed guest left a recommendation")
 	}
 }

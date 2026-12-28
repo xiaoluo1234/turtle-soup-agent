@@ -13,7 +13,7 @@ import (
 
 func TestWolfSevenClients(t *testing.T) {
 	mux := http.NewServeMux()
-	WolfRoutes(mux, "test-secret")
+	WolfRoutes(mux)
 	request := func(c wolfRequest, status int) wolfReply {
 		t.Helper()
 		data, _ := json.Marshal(c)
@@ -30,8 +30,7 @@ func TestWolfSevenClients(t *testing.T) {
 		}
 		return reply
 	}
-	request(wolfRequest{Kind: "create", Name: "host"}, 403)
-	host := request(wolfRequest{Kind: "create", Name: "host", Password: "test-secret"}, 200)
+	host := request(wolfRequest{Kind: "create", Name: "host"}, 200)
 	tokens := []string{host.Token}
 	for i := 2; i <= 7; i++ {
 		guest := request(wolfRequest{Kind: "join", Code: host.Code, Name: fmt.Sprint(i)}, 200)

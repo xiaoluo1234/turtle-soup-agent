@@ -12,6 +12,7 @@ export type EventItem = {
 export type View = {
   Code: string;
   Host: string;
+  Recommendations: Record<string, string> | null;
   Title: string;
   Surface: string;
   Busy: string;
@@ -42,7 +43,6 @@ export type View = {
 };
 
 export const useGame = defineStore("game", () => {
-  const password = ref("");
   const invite = ref(
     new URLSearchParams(location.hash.slice(1)).get("invite") || "",
   );
@@ -100,7 +100,6 @@ export const useGame = defineStore("game", () => {
           name: name.value.trim(),
           code: code.value,
           token: token || "",
-          password: joining.value ? "" : password.value,
           invite: joining.value ? invite.value : "",
         }),
       );
@@ -132,7 +131,6 @@ export const useGame = defineStore("game", () => {
         return;
       }
       if (data.token) {
-        password.value = "";
         invite.value = data.invite || "";
         code.value = data.code;
         id.value = data.id;
@@ -201,7 +199,6 @@ export const useGame = defineStore("game", () => {
   }
   if (code.value && sessionStorage.getItem("soup-" + code.value)) connect(true);
   return {
-    password,
     invite,
     draft,
     room,

@@ -1,8 +1,6 @@
 // Run against a disposable web server. --live also calls DeepSeek.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-if (!process.env.SOUP_HOST_PASSWORD)
-  throw Error("请设置测试服务的 SOUP_HOST_PASSWORD");
 const browser = await chromium.launch({
   executablePath:
     process.env.SOUP_CHROME ||
@@ -30,10 +28,6 @@ try {
   }
   await a.fill("#name", "乌龙茶");
 
-  await a.fill("#host-password", "wrong");
-  await a.locator("button.primary").click();
-  await a.getByText("房主口令不正确").waitFor();
-  await a.fill("#host-password", process.env.SOUP_HOST_PASSWORD);
   await a.locator("button.primary").click();
   await a.waitForURL("**/room/*");
   {
@@ -47,15 +41,19 @@ try {
     await b.locator("button.primary").click();
     await b.getByText("请使用房主分享的完整邀请链接").waitFor();
     await b.goto(base);
-    console.log("PASS private host, invitation and missing-token rejection");
+    console.log("PASS open creation, invitation and missing-token rejection");
   }
   await b.getByRole("button", { name: "加入房间", exact: true }).click();
   await b.fill("#code", a.url());
   await b.fill("#name", "小绿");
   await b.locator("button.primary").click();
   await a.getByText("2 / 8 在线").waitFor();
-  assert.equal(await b.getByText("开始游戏", { exact: true }).count(), 0);
-  await a.getByText("开始游戏", { exact: true }).click();
+  const choice = (page) => page.locator(".choice").filter({ hasText: "消失的灯光" }).first();
+  await choice(b).getByText("推荐", { exact: true }).click();
+  await choice(a).getByText("小绿 推荐").waitFor();
+  await choice(b).getByText("消失的灯光").click();
+  await pause(300);
+  await b.getByText("开始游戏", { exact: true }).click();
   await b.getByText("消失的灯光").waitFor();
   await b.reload();
   await b.getByText("消失的灯光").waitFor();
@@ -82,7 +80,7 @@ try {
   await a.getByText("获取提示").click();
   await b.getByText(/提示 1：/).waitFor();
   console.log(
-    "PASS create, join, host control, refresh, cross-device chat, hint",
+    "PASS create, join, shared recommendation, guest start, refresh, cross-device chat, hint",
   );
   for (const p of [a, b]) {
     assert.ok(

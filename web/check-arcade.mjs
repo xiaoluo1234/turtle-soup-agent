@@ -25,7 +25,6 @@ try {
       await form.getByText("加入房间").click();
       await form.getByPlaceholder("输入好友分享的房间码").fill(code);
     }
-    if (!code) await form.locator("input[type=password]").fill(process.env.SOUP_HOST_PASSWORD);
     await form.getByPlaceholder("请输入群昵称").fill(p === a ? "小蓝" : "小红");
     await form.locator(".primary").click();
     return p.locator(".arcade:visible .bar b").innerText();

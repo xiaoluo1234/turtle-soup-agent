@@ -2,6 +2,9 @@
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { BookOpen, Check, RefreshCw, Search, X } from "lucide-vue-next";
 
+import { useGame } from "../store";
+
+const game = useGame();
 type Item = {
   ID: string;
   Title: string;
@@ -13,6 +16,15 @@ const options = defineModel<Record<string, string | boolean>>({
   required: true,
 });
 const items = ref<Item[]>([]);
+const mine = computed(() => game.room?.Recommendations?.[game.id]);
+const catalog = computed(() => {
+  const votes = game.room?.Recommendations;
+  return items.value.map((item) => ({
+    item,
+    names: game.room?.Players.filter((p) => votes?.[p.ID] === item.ID)
+      .map((p) => p.Name) ?? [],
+  })).sort((a, b) => b.names.length - a.names.length);
+});
 const selected = computed(() =>
   items.value.find((p) => p.ID === options.value.puzzleID),
 );
@@ -114,10 +126,27 @@ function changeMode(event: Event) {
         <BookOpen />{{ options.puzzleID ? "换题" : "选题" }}
       </button>
     </div>
+    <div v-if="items.length" class="catalog" aria-label="全部已发布题目">
+      <div v-for="{ item, names } in catalog" :key="item.ID" class="choice">
+        <button type="button" :aria-pressed="options.puzzleID === item.ID" @click="choose(item)">
+          <strong>{{ item.Title }}</strong>
+          <span>{{ item.Difficulty }} · {{ item.Category }}</span>
+          <span v-if="names.length" class="votes">{{ names.join("、") }} 推荐</span>
+        </button>
+        <button type="button" class="browse"
+          @click="game.send('recommend', '', { puzzleID: mine === item.ID ? '' : item.ID })">
+          {{ mine === item.ID ? "撤回" : "推荐" }}
+        </button>
+      </div>
+    </div>
     <button v-if="selected" type="button" class="preview-card" @click="browse">
       <strong>{{ selected.Title }}</strong>
       <span>{{ selected.Difficulty }} · {{ selected.Category }}</span>
       <span class="excerpt">{{ selected.Surface }}</span>
+    </button>
+    <button v-if="selected" type="button" class="browse"
+      @click="game.send('recommend', '', { puzzleID: mine === selected.ID ? '' : selected.ID })">
+      {{ mine === selected.ID ? "撤回推荐" : "推荐给大家" }}
     </button>
     <small v-if="error">题库加载失败，请打开选题刷新</small>
     <small
@@ -210,6 +239,38 @@ function changeMode(event: Event) {
 </template>
 
 <style scoped>
+.catalog {
+  margin: 8px 0;
+  max-height: min(28vh, 260px);
+  overflow: auto;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.choice button:first-child {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  justify-items: start;
+  justify-content: stretch;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  text-align: left;
+}
+.choice [aria-pressed="true"] {
+  background: #edf3ff;
+}
+.choice span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.choice .votes {
+  color: var(--teal);
+}
+
 .pick {
   margin-top: 14px;
   font-size: 13px;

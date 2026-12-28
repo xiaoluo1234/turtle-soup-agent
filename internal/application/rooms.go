@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,8 +21,8 @@ import (
 )
 
 type Command struct {
-	Kind, Name, Code, Token, Text, Password, Invite, PuzzleID, Difficulty string
-	Random                                                                bool
+	Kind, Name, Code, Token, Text, Invite, PuzzleID, Difficulty string
+	Random                                                      bool
 }
 type Client struct {
 	Out             chan []byte
@@ -43,7 +42,6 @@ type table struct {
 	names    map[string]string
 }
 type Access struct {
-	Password   string
 	DailyLimit int
 }
 type Rooms struct {
@@ -123,9 +121,6 @@ func (h *Rooms) Connect(cmd Command) (*Client, error) {
 	defer h.mu.Unlock()
 	var t *table
 	if cmd.Kind == "create" {
-		if h.access.Password == "" || subtle.ConstantTimeCompare([]byte(cmd.Password), []byte(h.access.Password)) != 1 {
-			return nil, errors.New("房主口令不正确")
-		}
 		if len(h.tables) >= 64 {
 			return nil, errors.New("房间已满，稍后再试")
 		}
@@ -239,10 +234,24 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		c.fail("主持人正在判题，可以先讨论")
 		return
 	}
+	if cmd.Kind == "recommend" {
+		if cmd.PuzzleID != "" {
+			if _, ok := t.pick(h.library.Published(), Command{PuzzleID: cmd.PuzzleID}); !ok {
+				c.fail("该题已不可用，请刷新题库")
+				return
+			}
+		}
+		if err := t.Recommend(c.id, cmd.PuzzleID); err != nil {
+			c.fail(err.Error())
+			return
+		}
+		t.broadcast()
+		return
+	}
 	var request room.Event
 	if cmd.Kind == "start" {
-		if c.id != t.Host || t.Phase == "playing" {
-			c.fail("仅房主可在等待或结算时开局")
+		if t.Phase == "playing" {
+			c.fail("本局已经开始")
 			return
 		}
 		if t.seen == nil {
@@ -266,7 +275,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		text = ""
 	} else {
 		if t.Phase != "playing" {
-			c.fail("请等待房主开局")
+			c.fail("请先选题开局")
 			return
 		}
 		if cmd.Kind == "hint" {
