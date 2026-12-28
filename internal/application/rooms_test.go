@@ -96,4 +96,17 @@ func TestWebRoom(t *testing.T) {
 	if latest(t, b2).Host != b.id {
 		t.Fatal("transfer")
 	}
+	h.mu.Lock()
+	for range 105 {
+		b2.table.Add("chat", "甲", "讨论")
+	}
+	h.mu.Unlock()
+	late, err := h.Connect(Command{Kind: "join", Code: code, Invite: b2.table.invite, Name: "丙"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := latest(t, late)
+	if len(history.Events) != 109 || history.Events[0] != v.Events[0] || history.Events[3] != v.Events[3] || len(history.Clues) != 1 {
+		t.Fatal("late join lost history")
+	}
 }

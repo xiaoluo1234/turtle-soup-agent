@@ -101,6 +101,15 @@ const time = (sec: number) =>
     </section>
     <div class="board">
       <aside :key="r.Round + r.Phase">
+        <section v-if="r.Phase === 'finished'" class="panel finish">
+          <div class="flex justify-between items-center gap-2">
+            <strong><Trophy />{{ r.Winner }} 成功还原！</strong>
+            <button class="primary shrink-0" @click="game.send('start', '', selection)">
+              开始下一局 <ArrowRight />
+            </button>
+          </div>
+          <Picker v-model="selection" />
+        </section>
         <section v-if="r.Phase === 'finished' && r.Ranking?.length" class="panel ranking" aria-label="本局排行榜">
           <h2><Trophy />本局排行榜</h2>
           <ol>
@@ -164,16 +173,6 @@ const time = (sec: number) =>
           >
             <Lightbulb />{{ r.Hints >= r.Limit ? "提示已用完" : "获取提示" }}
           </button>
-          <div v-else class="finish">
-            <Trophy />{{ r.Winner }} 成功还原！
-            <Picker v-model="selection" />
-            <button
-              class="primary w-full"
-              @click="game.send('start', '', selection)"
-            >
-              再来一局 <ArrowRight />
-            </button>
-          </div>
         </div>
         <div class="panel players">
           <div class="listhead flex justify-between items-center">
@@ -224,7 +223,7 @@ const time = (sec: number) =>
             </li>
           </ol>
         </section>
-        <MessageList :key="r.Code">
+        <MessageList :key="r.Code + r.Round">
           <div class="entry ai">
             <img src="/work.svg" alt="" />
             <div>

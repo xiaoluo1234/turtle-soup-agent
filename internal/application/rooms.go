@@ -211,7 +211,8 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 	if t.clients[c.id] != c || !c.active {
 		return
 	}
-	if time.Since(c.last) < 250*time.Millisecond {
+	replay := cmd.Kind == "start" && t.Phase == "finished"
+	if !replay && time.Since(c.last) < 250*time.Millisecond {
 		c.fail("操作太快，请稍等")
 		return
 	}

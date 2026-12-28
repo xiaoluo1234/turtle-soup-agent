@@ -75,6 +75,14 @@ try {
   }
   await send(b, "今晚一起推理吧");
   await a.getByText("今晚一起推理吧").waitFor();
+  const late = await browser.newPage();
+  await late.goto(a.url());
+  await late.fill("#name", "晚到");
+  await late.locator("button.primary").click();
+  await late.getByText("今晚一起推理吧").waitFor();
+  await late.getByRole("button", { name: "退出", exact: true }).click();
+  await late.getByText("确认退出").click();
+  await late.close();
   await a.fill(".composer textarea", "保留我的草稿");
   await a.getByTitle("玩法说明").click();
   await a.keyboard.press("F8");
@@ -120,8 +128,12 @@ try {
       await page.getByText("本局排行榜").waitFor();
       assert.equal(await page.locator(".ranking li").count(), 2);
     }
-    await a.getByText("再来一局").click();
-    await b.getByText("消失的合影").waitFor();
+    await b.getByText("开始下一局").click();
+    for (const page of [a, b]) {
+      await page.locator(".story h2").filter({ hasText: "消失的合影" }).waitFor();
+      await page.getByText("第 2 局 · 汤面").waitFor();
+      assert.equal(await page.getByText("今晚一起推理吧").count(), 0);
+    }
     assert.equal(await b.locator(".ranking").count(), 0);
     console.log("PASS live answer, win and replay");
   }

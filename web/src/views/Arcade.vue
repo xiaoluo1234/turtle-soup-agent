@@ -74,6 +74,10 @@ function connect() {
       notice.value = data.Error;
       return;
     }
+    if (data.Canvas) {
+      data.Canvas.forEach(paint);
+      return;
+    }
     if (data.Stroke) {
       paint(data.Stroke);
       return;
@@ -297,7 +301,7 @@ function select(c: number) {
         <p>将房间码分享给好友，在同一个群聊入口加入。</p>
         <p>
           {{
-            draw ? "至少 2 人才能开始。" : "空位由电脑补齐，可直接开局。"
+            draw ? "至少 2 人才能开始，开局后也能加入猜词。" : "空位由电脑补齐，可直接开局。"
           }}中途离开或刷新会结束本局。
         </p>
         <button
@@ -340,8 +344,8 @@ function select(c: number) {
           </small>
           <template v-if="room.Phase === 'end'"
             >{{ room.Result }} {{ draw ? "答案 · " + room.Word : ""
-            }}<button v-if="!room.Me" class="smallbtn" @click="send('start')">
-              再来一局</button
+            }}<button v-if="draw || !room.Me" :class="draw ? 'primary' : 'smallbtn'" @click="send('start')">
+              {{ draw ? "开始下一局" : "再来一局" }}</button
             ><span v-else>等待房主开局</span></template
           >
           <template v-else-if="draw">{{

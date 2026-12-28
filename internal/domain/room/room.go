@@ -135,9 +135,6 @@ func (r *Room) Reply(kind, text string, request Event) {
 func (r *Room) record(e Event) Event {
 	e.At = time.Now().Unix()
 	r.Events = append(r.Events, e)
-	if len(r.Events) > 100 {
-		r.Events = r.Events[1:]
-	}
 	return e
 }
 func (r *Room) canSelect(id string) bool {

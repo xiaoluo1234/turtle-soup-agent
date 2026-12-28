@@ -56,14 +56,14 @@ type room struct {
 	table
 	people      []*player
 	game, word  string
-	strokes     int
+	strokes     []stroke
 	wordHistory []string
 	cancelWord  context.CancelFunc
 }
 
 func (r *room) log(s string) {
 	r.Log = append(r.Log, s)
-	if len(r.Log) > 10 {
+	if r.game != "draw" && len(r.Log) > 10 {
 		r.Log = r.Log[1:]
 	}
 }
@@ -75,19 +75,23 @@ func (r *room) reset() {
 	r.state = state{Code: r.Code, Phase: "wait", Lord: -1, Round: r.Round}
 	r.table = table{}
 	r.word = ""
-	r.strokes = 0
+	r.strokes = nil
 	for _, p := range r.people {
 		r.Names = append(r.Names, p.name)
 		r.Scores = append(r.Scores, p.score)
 	}
 }
 func (r *room) start() {
+	previousTurn, replay := r.Turn, r.Phase == "end"
 	r.reset()
 	r.Round++
 	if r.game == "draw" {
 		r.Phase = "choosing"
 		r.Levels = drawLevels
 		r.Turn = (r.Round - 1) % len(r.people)
+		if replay {
+			r.Turn = (previousTurn + 1) % len(r.people)
+		}
 	} else {
 		for len(r.Names) < 3 {
 			r.Names = append(r.Names, []string{"", "电脑小蓝", "电脑小橙"}[len(r.Names)])
@@ -127,7 +131,8 @@ func (r *room) broadcast() {
 }
 func (r *room) act(p *player, a action) string {
 	i := slices.Index(r.people, p)
-	if a.Kind == "start" && i == 0 && (r.Phase == "wait" || r.Phase == "end") {
+	canStart := i == 0 || (i >= 0 && r.game == "draw" && r.Phase == "end")
+	if a.Kind == "start" && canStart && (r.Phase == "wait" || r.Phase == "end") {
 		if r.game == "draw" && len(r.people) < 2 {
 			return "至少需要两人"
 		}
@@ -151,7 +156,7 @@ func (r *room) act(p *player, a action) string {
 			switch a.Kind {
 			case "stroke":
 				s := a.Stroke
-				if r.strokes >= 1500 {
+				if len(r.strokes) >= 1500 {
 					return "画布已满，请清空后继续"
 				}
 				if s.Color < 0 || s.Color > 6 || s.Width < 1 || s.Width > 32 || len(s.Points) < 1 || len(s.Points) > 128 {
@@ -162,13 +167,13 @@ func (r *room) act(p *player, a action) string {
 						return "超出画布"
 					}
 				}
-				r.strokes++
+				r.strokes = append(r.strokes, s)
 				for _, q := range r.people {
 					q.send(map[string]stroke{"Stroke": s})
 				}
 				return ""
 			case "clear":
-				r.strokes = 0
+				r.strokes = nil
 				for _, q := range r.people {
 					q.send(map[string]bool{"Clear": true})
 				}
@@ -229,7 +234,7 @@ func (h *Hub) join(game string, p *player, a action) (*room, string) {
 		if r == nil || r.game != game {
 			return nil, "请核对游戏和房间码"
 		}
-		if r.Phase != "wait" && r.Phase != "end" {
+		if game != "draw" && r.Phase != "wait" && r.Phase != "end" {
 			return nil, "游戏进行中，请在结束后加入"
 		}
 		if len(r.people) >= 8 || game == "cards" && len(r.people) >= 3 {
@@ -242,8 +247,17 @@ func (h *Hub) join(game string, p *player, a action) (*room, string) {
 		}
 	}
 	r.people = append(r.people, p)
-	r.reset()
+	if game == "draw" && a.Kind != "create" {
+		r.Names = append(r.Names, p.name)
+		r.Scores = append(r.Scores, p.score)
+	} else {
+		r.reset()
+	}
 	r.broadcast()
+	// Send the canvas once, after the joining client has received its seat.
+	if len(r.strokes) > 0 {
+		p.send(map[string][]stroke{"Canvas": r.strokes})
+	}
 	return r, ""
 }
 func (h *Hub) Serve(c *websocket.Conn, game string, write func(*websocket.Conn, <-chan []byte)) {

@@ -18,14 +18,14 @@ func TestQuestionReferences(t *testing.T) {
 		r.Add("chat", "乙", "讨论")
 	}
 	r.Reply("error", "超时", first)
-	if e := r.Events[99]; e.QuestionNo != 1 || e.ReplyTo != "甲" {
+	if e := r.Events[len(r.Events)-1]; e.QuestionNo != 1 || e.ReplyTo != "甲" {
 		t.Fatalf("lost reference: %+v", e)
 	}
 	r.Add("solve", "甲", "还原")
 	second := r.Add("ask", "乙", "问题")
 	r.Add("chat", "甲", "讨论")
 	r.Reply("answer", "是", second)
-	if e := r.Events[99]; e.QuestionNo != 2 || e.ReplyTo != "乙" {
+	if e := r.Events[len(r.Events)-1]; e.QuestionNo != 2 || e.ReplyTo != "乙" {
 		t.Fatalf("wrong reply: %+v", e)
 	}
 	r.Phase = "finished"
@@ -58,7 +58,7 @@ func TestSeatsAndRounds(t *testing.T) {
 	for range 101 {
 		r.Add("chat", "乙", "消息")
 	}
-	if len(r.Events) != 100 || len(r.Clues) != 1 {
+	if len(r.Events) != 101 || len(r.Clues) != 1 {
 		t.Fatal("chat retention affected clues")
 	}
 	r.SetOnline(host, false)
