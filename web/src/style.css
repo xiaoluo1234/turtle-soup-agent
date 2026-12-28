@@ -661,14 +661,14 @@ em {
   border-radius: 8px;
   font-size: 13px;
 }
-.clues button {
+.clues > button {
   width: 100%;
   justify-content: flex-start;
   color: var(--teal);
   font-weight: 600;
   padding: 7px 0;
 }
-.clues button svg:last-child {
+.clues > button svg:last-child {
   margin-left: auto;
 }
 .clues .open {
@@ -680,30 +680,45 @@ em {
 }
 .clues li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 8px;
   padding: 6px 0;
   border-top: 1px solid #dce6fa;
   overflow-wrap: anywhere;
 }
 .clues li b {
-  color: #10765a;
+  display: block;
+  color: var(--teal);
+  white-space: pre-wrap;
 }
-.clues small {
+.clues small,
+.clues li button,
+.keep-clue {
   color: var(--muted);
   font-size: 12px;
+}
+.clues li button {
+  padding: 6px;
+}
+.keep-clue {
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.keep-clue svg {
+  width: 14px;
+  height: 14px;
+}
+.keep-clue:hover,
+.keep-clue[aria-pressed="true"],
+.clues li button:hover {
+  color: var(--teal);
+  background: #e7efff;
 }
 @media (max-width: 640px) {
   .clues ol {
     max-height: 10dvh;
-  }
-  .clues li {
-    grid-template-columns: auto 1fr;
-    row-gap: 0;
-  }
-  .clues small {
-    grid-column: 2;
   }
 }
 .composer .field {

@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { answerKey, useClues } from "../useClues";
 import MessageList from "../MessageList.vue";
 import { ref, computed, onUnmounted, watch } from "vue";
 import {
   ArrowRight,
   Lightbulb,
   Pin,
+  X,
   ChevronDown,
   Send,
   MessageCircle,
@@ -23,8 +25,8 @@ const game = useGame();
 const { room: r, id, draft: input } = storeToRefs(game);
 const emit = defineEmits<{ dialog: [name: string] }>();
 const collapsed = ref(false);
-const cluesOpen = ref(true);
-const clues = computed(() => [...(r.value?.Clues ?? [])].reverse());
+const { clues, open: cluesOpen, toggleAnswer, remove } = useClues(r, id);
+const visibleClues = computed(() => Array.from(clues.value.values()).reverse());
 
 const mode = ref("ask"),
   clock = ref(Date.now());
@@ -32,7 +34,6 @@ const tick = setInterval(() => (clock.value = Date.now()), 1000);
 onUnmounted(() => clearInterval(tick));
 const selection = ref<Record<string, string | boolean>>({});
 watch(() => r.value?.Round, () => {
-  cluesOpen.value = true;
   selection.value = {};
 });
 const online = computed(() => r.value?.Players.filter((p) => p.Online).length);
@@ -200,21 +201,26 @@ const time = (sec: number) =>
             game.status === "online" ? "实时连接" : "重连中…"
           }}</span>
         </div>
-        <section v-if="clues.length" class="clues">
+        <section v-if="clues.size" class="clues">
           <button
             type="button"
             :aria-expanded="cluesOpen"
-            aria-controls="confirmed-list"
+            aria-controls="clue-list"
             @click="cluesOpen = !cluesOpen"
           >
-            <Pin />已确认线索 · {{ clues.length }}
+            <Pin />本局线索 · {{ clues.size }}
             <ChevronDown :class="{ open: cluesOpen }" />
           </button>
-          <ol id="confirmed-list" v-show="cluesOpen" aria-label="本局回答为是的提问">
-            <li v-for="clue in clues" :key="clue.Question">
-              <b>是</b>
-              <span><strong v-if="clue.QuestionNo">#{{ clue.QuestionNo }} </strong>{{ clue.Question }}</span>
-              <small>推理人 · {{ clue.Name }}</small>
+          <ol id="clue-list" v-show="cluesOpen" aria-label="本局线索">
+            <li v-for="clue in visibleClues" :key="clue.key">
+              <div>
+                <strong v-if="clue.number">#{{ clue.number }} </strong>{{ clue.question }}
+                <small v-if="clue.name"> · {{ clue.name }}</small>
+                <b>{{ clue.answer }}</b>
+              </div>
+              <button type="button" aria-label="移除线索" title="移除线索" @click="remove(clue.key)">
+                <X />
+              </button>
             </li>
           </ol>
         </section>
@@ -257,7 +263,16 @@ const time = (sec: number) =>
                   kinds.find((k) => k.k === e.Kind)?.label ||
                   (e.Kind === "hint" ? "提示" : "AI 主持")
                 }}</small
-                ><time>{{ time(e.At) }}</time></b
+                ><time>{{ time(e.At) }}</time>
+                <button
+                  v-if="e.Kind === 'answer'"
+                  type="button"
+                  class="keep-clue"
+                  :aria-pressed="clues.has(answerKey(e))"
+                  @click="toggleAnswer(e)"
+                >
+                  <Pin />{{ clues.has(answerKey(e)) ? "已保留" : "保留线索" }}
+                </button></b
               >
               <p>{{ e.Kind === "hint" ? "请求了一条提示" : e.Text }}</p>
             </div>
