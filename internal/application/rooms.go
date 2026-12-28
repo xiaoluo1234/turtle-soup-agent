@@ -239,6 +239,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 		c.fail("主持人正在判题，可以先讨论")
 		return
 	}
+	var request room.Event
 	if cmd.Kind == "start" {
 		if c.id != t.Host || t.Phase == "playing" {
 			c.fail("仅房主可在等待或结算时开局")
@@ -292,7 +293,7 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 			}
 			t.lastAI = time.Now()
 		}
-		t.Add(cmd.Kind, c.name, strings.TrimSpace(cmd.Text))
+		request = t.Add(cmd.Kind, c.name, text)
 	}
 	c.send([]byte(`{"accepted":true}`))
 	t.Busy = cmd.Kind
@@ -301,11 +302,11 @@ func (h *Rooms) Act(c *Client, cmd Command) {
 	svc.Puzzle = t.puzzle
 	msg := Message{Kind: intent.Kind(cmd.Kind), Group: t.Group, ID: rand.Text(), User: c.id, Text: text}
 	ctx := telemetry.With(h.ctx, slog.With("room", t.Code, "round", t.Round, "player", c.id[:6], "action", cmd.Kind))
-	go h.evaluate(ctx, t, svc, msg, c.name)
+	go h.evaluate(ctx, t, svc, msg, request)
 }
 
 // A single outstanding game action per room. Chat and other rooms stay responsive.
-func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Message, name string) {
+func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Message, request room.Event) {
 	ctx, cancel := context.WithTimeout(parent, 75*time.Second)
 	defer cancel()
 	result := svc.Handle(ctx, m)
@@ -314,6 +315,7 @@ func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Messag
 	if h.tables[t.Code] != t {
 		return
 	}
+	name := request.Name
 	kind := t.Busy
 	t.Busy = ""
 	if result.Err != nil {
@@ -333,14 +335,14 @@ func (h *Rooms) evaluate(parent context.Context, t *table, svc Service, m Messag
 		case errors.Is(result.Err, game.ErrInvalid):
 			msg = "AI 返回的判定格式有误，请重试"
 		}
-		t.Add("error", "主持人", msg+"。排查编号 "+result.RequestID)
+		t.Reply("error", msg+"。排查编号 "+result.RequestID, request)
 	} else {
 		t.Hints, t.Questions, t.Attempts = result.Hints, result.Questions, result.Attempts
 		if kind != "start" {
-			t.Add("answer", "主持人", result.Reply)
+			t.Reply("answer", result.Reply, request)
 		}
 		if kind == "ask" && result.Confirmed {
-			t.Clues = append(t.Clues, room.Clue{Question: m.Text, Name: name})
+			t.Clues = append(t.Clues, room.Clue{Question: m.Text, Name: name, QuestionNo: request.QuestionNo})
 		}
 		if kind == "ask" || kind == "solve" {
 			t.names[m.User] = name

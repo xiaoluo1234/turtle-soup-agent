@@ -20,9 +20,12 @@ type Player struct {
 type Event struct {
 	Kind, Name, Text string
 	At               int64
+	QuestionNo       int    `json:",omitempty"`
+	ReplyTo          string `json:",omitempty"`
 }
 type Clue struct {
 	Question, Name string
+	QuestionNo     int
 }
 type RankedPlayer struct {
 	game.Standing
@@ -39,8 +42,9 @@ type View struct {
 }
 type Room struct {
 	View
-	Group   string
-	offline map[string]time.Time
+	Group          string
+	offline        map[string]time.Time
+	lastQuestionNo int
 }
 
 func New(code string) *Room {
@@ -108,16 +112,37 @@ func (r *Room) Expire(now time.Time) []string {
 	}
 	return ids
 }
-func (r *Room) Add(kind, name, text string) {
-	r.Events = append(r.Events, Event{kind, name, text, time.Now().Unix()})
+func (r *Room) Add(kind, name, text string) Event {
+	e := Event{Kind: kind, Name: name, Text: text}
+	if kind == "ask" {
+		// Failed judgments still have a visible question and must not reuse its number.
+		r.lastQuestionNo++
+		e.QuestionNo = r.lastQuestionNo
+	}
+	return r.record(e)
+}
+
+func (r *Room) Reply(kind, text string, request Event) {
+	e := Event{Kind: kind, Name: "主持人", Text: text, QuestionNo: request.QuestionNo}
+	if request.QuestionNo != 0 {
+		e.ReplyTo = request.Name
+	}
+	r.record(e)
+}
+
+func (r *Room) record(e Event) Event {
+	e.At = time.Now().Unix()
+	r.Events = append(r.Events, e)
 	if len(r.Events) > 100 {
 		r.Events = r.Events[1:]
 	}
+	return e
 }
 func (r *Room) Begin(id, title, surface string, limit int) error {
 	if id != r.Host || r.Phase == "playing" || r.Busy != "" {
 		return errors.New("仅房主可在等待或结算时开局")
 	}
+	r.lastQuestionNo = 0
 	r.Group = "web:" + rand.Text()
 	r.View = View{Code: r.Code, Host: r.Host, Players: r.Players, Phase: "playing", Title: title, Surface: surface, Limit: limit, Round: r.Round + 1, Started: time.Now().Unix(), Clues: []Clue{}, Events: []Event{}}
 	return nil

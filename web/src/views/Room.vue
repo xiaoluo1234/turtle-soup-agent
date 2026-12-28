@@ -226,7 +226,7 @@ const time = (sec: number) =>
           <ol id="confirmed-list" v-show="cluesOpen" aria-label="本局回答为是的提问">
             <li v-for="clue in clues" :key="clue.Question">
               <b>是</b>
-              <span>{{ clue.Question }}</span>
+              <span><strong v-if="clue.QuestionNo">#{{ clue.QuestionNo }} </strong>{{ clue.Question }}</span>
               <small>推理人 · {{ clue.Name }}</small>
             </li>
           </ol>
@@ -264,7 +264,9 @@ const time = (sec: number) =>
             <div>
               <b
                 >{{ e.Kind === "answer" ? "协作助手" : e.Name }}
-                <small>{{
+                <small v-if="e.ReplyTo">回复 #{{ e.QuestionNo }} · {{ e.ReplyTo }}</small>
+                <small v-else-if="e.QuestionNo">提问 #{{ e.QuestionNo }}</small>
+                <small v-else>{{
                   kinds.find((k) => k.k === e.Kind)?.label ||
                   (e.Kind === "hint" ? "提示" : "AI 主持")
                 }}</small

@@ -6,6 +6,8 @@ export type EventItem = {
   Name: string;
   Text: string;
   At: number;
+  QuestionNo?: number;
+  ReplyTo?: string;
 };
 export type View = {
   Code: string;
@@ -29,7 +31,7 @@ export type View = {
   }[];
   Players: { ID: string; Name: string; Online: boolean }[];
   Events: EventItem[];
-  Clues: { Question: string; Name: string }[] | null;
+  Clues: { QuestionNo?: number; Question: string; Name: string }[] | null;
   Limit: number;
   Hints: number;
   Questions: number;

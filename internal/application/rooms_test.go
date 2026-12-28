@@ -63,7 +63,11 @@ func TestWebRoom(t *testing.T) {
 	h.mu.Unlock()
 	h.Act(b, Command{Kind: "ask", Text: "他在船上吗？"})
 	v1 := latest(t, a)
-	want := room.Clue{Question: "他在船上吗？", Name: "乙"}
+	want := room.Clue{Question: "他在船上吗？", Name: "乙", QuestionNo: 1}
+	if len(v1.Events) != 4 || v1.Events[0].QuestionNo != 0 || v1.Events[1].ReplyTo != "" ||
+		v1.Events[2].QuestionNo != 1 || v1.Events[3].QuestionNo != 1 || v1.Events[3].ReplyTo != "乙" {
+		t.Fatalf("wrong question reference: %+v", v1.Events)
+	}
 	if len(v1.Clues) != 1 || v1.Clues[0] != want {
 		t.Fatalf("unexpected shared clues: %+v", v1.Clues)
 	}
@@ -73,7 +77,7 @@ func TestWebRoom(t *testing.T) {
 		t.Fatal("resume")
 	}
 	v := latest(t, b2)
-	if len(v.Clues) != 1 || v.Clues[0] != want {
+	if len(v.Events) != 4 || v.Events[3] != v1.Events[3] || len(v.Clues) != 1 || v.Clues[0] != want {
 		t.Fatal("lost clue on reconnect")
 	}
 	if len(v.Players) != 2 {

@@ -7,6 +7,36 @@ import (
 	"time"
 )
 
+func TestQuestionReferences(t *testing.T) {
+	r := New("123456")
+	host, _ := r.Join("甲")
+	if err := r.Begin(host, "title", "surface", 1); err != nil {
+		t.Fatal(err)
+	}
+	first := r.Add("ask", "甲", "问题")
+	for range 101 {
+		r.Add("chat", "乙", "讨论")
+	}
+	r.Reply("error", "超时", first)
+	if e := r.Events[99]; e.QuestionNo != 1 || e.ReplyTo != "甲" {
+		t.Fatalf("lost reference: %+v", e)
+	}
+	r.Add("solve", "甲", "还原")
+	second := r.Add("ask", "乙", "问题")
+	r.Add("chat", "甲", "讨论")
+	r.Reply("answer", "是", second)
+	if e := r.Events[99]; e.QuestionNo != 2 || e.ReplyTo != "乙" {
+		t.Fatalf("wrong reply: %+v", e)
+	}
+	r.Phase = "finished"
+	if err := r.Begin(host, "next", "surface", 1); err != nil {
+		t.Fatal(err)
+	}
+	if r.Add("ask", "乙", "问题").QuestionNo != 1 {
+		t.Fatal("number not reset")
+	}
+}
+
 func TestSeatsAndRounds(t *testing.T) {
 	r := New("123456")
 	host, _ := r.Join("甲")
