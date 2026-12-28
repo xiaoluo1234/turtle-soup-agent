@@ -48,10 +48,20 @@ try {
   await b.fill("#name", "小绿");
   await b.locator("button.primary").click();
   await a.getByText("2 / 8 在线").waitFor();
-  const choice = (page) => page.locator(".choice").filter({ hasText: "消失的灯光" }).first();
+  const puzzles = await (await a.request.get(base + "/api/puzzles")).json();
+  for (const page of [a, b]) {
+    await page.getByRole("button", { name: "选题", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "选择题目" });
+    await dialog.locator(".card").first().waitFor();
+    assert.deepEqual(await dialog.locator(".surface").allTextContents(), puzzles.map(p => p.Surface));
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  const choice = (page) => page.locator("dialog .card").filter({ hasText: "消失的灯光" }).first();
+  await b.getByLabel("搜索标题或汤面").fill("消失的灯光");
   await choice(b).getByText("推荐", { exact: true }).click();
   await choice(a).getByText("小绿 推荐").waitFor();
-  await choice(b).getByText("消失的灯光").click();
+  await choice(b).getByText("撤回推荐").waitFor();
+  await choice(b).getByText("选这题").click();
   await pause(300);
   await b.getByText("开始游戏", { exact: true }).click();
   await b.getByText("消失的灯光").waitFor();

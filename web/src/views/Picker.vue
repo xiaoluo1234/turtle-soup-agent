@@ -17,14 +17,23 @@ const options = defineModel<Record<string, string | boolean>>({
 });
 const items = ref<Item[]>([]);
 const mine = computed(() => game.room?.Recommendations?.[game.id]);
-const catalog = computed(() => {
-  const votes = game.room?.Recommendations;
-  return items.value.map((item) => ({
-    item,
-    names: game.room?.Players.filter((p) => votes?.[p.ID] === item.ID)
-      .map((p) => p.Name) ?? [],
-  })).sort((a, b) => b.names.length - a.names.length);
+const supporters = computed(() => {
+  const names = new Map<string, string[]>();
+  const room = game.room;
+  for (const player of room?.Players ?? []) {
+    const id = room?.Recommendations?.[player.ID];
+    if (id) names.set(id, [...(names.get(id) ?? []), player.Name]);
+  }
+  return names;
 });
+const catalog = computed(() =>
+  items.value
+    .map((item) => ({ item, names: supporters.value.get(item.ID) ?? [] }))
+    .sort((a, b) => b.names.length - a.names.length),
+);
+function recommend(id: string) {
+  game.send("recommend", "", { puzzleID: mine.value === id ? "" : id });
+}
 const selected = computed(() =>
   items.value.find((p) => p.ID === options.value.puzzleID),
 );
@@ -73,12 +82,12 @@ watch([level, category, query], () => results.value?.scrollTo(0, 0));
 
 async function browse() {
   browsing.value = true;
-  level.value = String(options.value.difficulty || "");
+  level.value = "";
   category.value = query.value = "";
   await nextTick();
   dialog.value?.showModal();
   results.value
-    ?.querySelector('[aria-pressed="true"]')
+    ?.querySelector('.card.selected')
     ?.scrollIntoView({ block: "nearest" });
 }
 function choose(p: Item) {
@@ -134,7 +143,7 @@ function changeMode(event: Event) {
           <span v-if="names.length" class="votes">{{ names.join("、") }} 推荐</span>
         </button>
         <button type="button" class="browse"
-          @click="game.send('recommend', '', { puzzleID: mine === item.ID ? '' : item.ID })">
+          @click="recommend(item.ID)">
           {{ mine === item.ID ? "撤回" : "推荐" }}
         </button>
       </div>
@@ -145,7 +154,7 @@ function changeMode(event: Event) {
       <span class="excerpt">{{ selected.Surface }}</span>
     </button>
     <button v-if="selected" type="button" class="browse"
-      @click="game.send('recommend', '', { puzzleID: mine === selected.ID ? '' : selected.ID })">
+      @click="recommend(selected.ID)">
       {{ mine === selected.ID ? "撤回推荐" : "推荐给大家" }}
     </button>
     <small v-if="error">题库加载失败，请打开选题刷新</small>
@@ -213,14 +222,12 @@ function changeMode(event: Event) {
               清空筛选
             </button>
           </p>
-          <template v-else>
-            <button
+          <div v-else class="grid-cards">
+            <article
               v-for="p in filtered"
               :key="p.ID"
-              type="button"
               class="card"
-              :aria-pressed="p.ID === options.puzzleID"
-              @click="choose(p)"
+              :class="{ selected: p.ID === options.puzzleID }"
             >
               <span class="meta">
                 <span :data-level="p.Difficulty">{{ p.Difficulty }}</span>
@@ -229,10 +236,20 @@ function changeMode(event: Event) {
               </span>
               <strong>{{ p.Title }}</strong>
               <span class="surface">{{ p.Surface }}</span>
-            </button>
-          </template>
+              <span class="supporters">
+                {{ supporters.get(p.ID)?.join("、") }}
+                {{ supporters.has(p.ID) ? "推荐" : "" }}
+              </span>
+              <div class="actions">
+                <button type="button" class="browse" :aria-pressed="mine === p.ID" @click="recommend(p.ID)">
+                  {{ mine === p.ID ? "撤回推荐" : "推荐" }}
+                </button>
+                <button type="button" class="choose" @click="choose(p)">选这题</button>
+              </div>
+            </article>
+          </div>
         </div>
-        <footer>点击题目即可选中，回到房间后开局</footer>
+        <footer>每人可推荐一道题，推荐其他题会替换原推荐。选好后回房间开局。</footer>
       </div>
     </dialog>
   </Teleport>
@@ -336,7 +353,7 @@ select,
   overflow: hidden;
 }
 dialog {
-  width: min(680px, 94vw);
+  width: min(1024px, 94vw);
   max-width: none;
   max-height: none;
   margin: auto;
@@ -401,16 +418,41 @@ footer {
   color: var(--teal);
   margin: 10px auto;
 }
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
 .card {
   padding: 16px;
   gap: 8px;
   border-radius: 12px;
+  grid-template-rows: auto auto 1fr auto auto;
 }
-.card + .card {
-  margin-top: 12px;
+.supporters {
+  color: var(--teal);
+  font-size: 13px;
+  min-height: 20px;
 }
-.card[aria-pressed="true"],
-.card:hover:not(:disabled) {
+.actions {
+  display: flex;
+  gap: 10px;
+}
+.actions button {
+  flex: 1;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.choose {
+  color: white;
+  background: var(--teal);
+}
+.actions [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+.card.selected,
+.card:focus-within {
   background: #f8fbff;
   border-color: var(--teal);
 }
