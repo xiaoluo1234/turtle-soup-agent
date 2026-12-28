@@ -29,7 +29,7 @@ try {
   await b.reload();
   await b.locator(".seats .mine").filter({ hasText: "小李" }).waitFor();
   await a.keyboard.press("F8");
-  await a.locator(".conversation > .feed").waitFor();
+  await a.locator(".conversation > .message-list").waitFor();
   await a.keyboard.press("F8");
   await a.getByText("开始游戏", { exact: true }).click();
   await b.locator(".phase").filter({ hasText: "你是" }).waitFor();

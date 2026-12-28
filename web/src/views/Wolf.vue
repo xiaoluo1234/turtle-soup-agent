@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onUnmounted, nextTick, onActivated } from "vue";
+import MessageList from "../MessageList.vue";
+import { computed, ref, onUnmounted } from "vue";
 import { Moon, Sun, Copy, Send, Users } from "lucide-vue-next";
 type Seat = {
   ID: number;
@@ -30,7 +31,6 @@ const name = ref(""),
   notice = ref(""),
   offline = ref(false);
 const state = ref<State>(),
-  feed = ref<HTMLElement>(),
   busy = ref(false);
 const me = computed(() =>
   state.value?.Seats.find((p) => p.ID === state.value?.Me),
@@ -59,11 +59,6 @@ function reset() {
   joining.value = false;
   draft.value = "";
 }
-async function bottom() {
-  await nextTick();
-  if (feed.value) feed.value.scrollTop = feed.value.scrollHeight;
-}
-onActivated(bottom);
 async function send(kind: string, target = 0) {
   const sync = kind === "sync";
   if (busy.value || (sync && polling)) return;
@@ -107,13 +102,9 @@ async function send(kind: string, target = 0) {
       sessionStorage.setItem("wolf-" + code.value, token);
       sessionStorage.setItem("wolf-last", code.value);
     }
-    const changed =
-      JSON.stringify(state.value?.Messages) !==
-      JSON.stringify(data.State.Messages);
     if (kind === "chat" || state.value?.Turn !== data.State.Turn)
       draft.value = "";
     state.value = data.State;
-    if (changed) bottom();
   } catch {
     if (seq === version) {
       if (token) offline.value = true;
@@ -233,7 +224,7 @@ function leave() {
           {{ 7 - state.Seats.length }} 个座位。
         </p>
       </div>
-      <div v-else class="log" ref="feed">
+      <MessageList v-else compact class="log">
         <p
           v-for="(m, i) in state.Messages"
           :key="i"
@@ -244,7 +235,7 @@ function leave() {
             {{ state.Seats.find((p) => p.ID === m.From)?.Name }}　</b
           >{{ m.Private ? "[私密] " : "" }}{{ m.Text }}
         </p>
-      </div>
+      </MessageList>
       <div class="controls">
         <template v-if="lobby || state.Winner">
           <button
@@ -431,8 +422,6 @@ input:focus {
   text-decoration: line-through;
 }
 .log {
-  flex: 1;
-  overflow: auto;
   min-height: 116px;
   overflow-wrap: anywhere;
 }

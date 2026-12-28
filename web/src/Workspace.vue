@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MessageList from "./MessageList.vue";
 import { nextTick, computed, ref, onMounted, onUnmounted, watch } from "vue";
 import {
   MessageCircle,
@@ -180,8 +181,9 @@ async function save() {
   if (!s) return;
   (notes.value[i] ||= []).push(s);
   drafts.value[i] = "";
+  if (i) return;
   await nextTick();
-  const list = feed.value?.querySelector(i ? ":scope > .feed" : ".game .feed");
+  const list = feed.value?.querySelector(".game .lobby");
   if (list) list.scrollTop = list.scrollHeight;
 }
 </script>
@@ -272,7 +274,7 @@ async function save() {
       /></KeepAlive>
       <KeepAlive><Wolf v-if="active === wolfIndex" /></KeepAlive>
       <template v-if="chat.time">
-        <div class="feed" :key="active">
+        <MessageList :key="active">
           <div class="date">{{ chat.time }}</div>
           <div class="entry" v-for="(line, i) in chat.lines" :key="line">
             <span
@@ -294,7 +296,7 @@ async function save() {
               <p>{{ note }}</p>
             </div>
           </div>
-        </div>
+        </MessageList>
       </template>
       <form
         v-if="chat.time || (!active && !game.room)"

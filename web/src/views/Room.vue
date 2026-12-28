@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onUnmounted, watch, nextTick } from "vue";
+import MessageList from "../MessageList.vue";
+import { ref, computed, onUnmounted, watch } from "vue";
 import {
   ArrowRight,
   Lightbulb,
@@ -26,7 +27,6 @@ const cluesOpen = ref(true);
 const clues = computed(() => [...(r.value?.Clues ?? [])].reverse());
 
 const mode = ref("ask"),
-  feed = ref<HTMLElement>(),
   clock = ref(Date.now());
 const tick = setInterval(() => (clock.value = Date.now()), 1000);
 onUnmounted(() => clearInterval(tick));
@@ -80,13 +80,6 @@ watch(
     emit("dialog", "");
   },
   { immediate: true },
-);
-watch(
-  () => r.value?.Events.at(-1),
-  async () => {
-    await nextTick();
-    if (feed.value) feed.value.scrollTop = feed.value.scrollHeight;
-  },
 );
 const time = (sec: number) =>
   new Date(sec * 1000).toLocaleTimeString("zh-CN", {
@@ -225,7 +218,7 @@ const time = (sec: number) =>
             </li>
           </ol>
         </section>
-        <div class="feed" ref="feed" aria-live="polite">
+        <MessageList :key="r.Code">
           <div class="entry ai">
             <img src="/work.svg" alt="" />
             <div>
@@ -272,7 +265,7 @@ const time = (sec: number) =>
           <div class="thinking" v-if="busy">
             协作助手正在思考… {{ waited }} 秒 · 可继续讨论
           </div>
-        </div>
+        </MessageList>
         <form class="composer" @submit.prevent="submit">
           <div v-if="playing" class="modes">
             <button
